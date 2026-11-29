@@ -71,6 +71,9 @@ export function Workspace() {
         .toLowerCase()
         .includes(s.search.toLowerCase()),
   );
+  if (moduleId) {
+    tasks.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+  }
   const active = s.data.tasks.filter((t) => !closed(t));
 
   return (
@@ -269,14 +272,15 @@ export function Workspace() {
                       <div className="task-row table-head">
                         <span>Task name</span>
                         <span>Status</span>
-                        <span>Assigned to</span>
-                        <span>Assigned for</span>
+                        <span className="assignee-heading">Assigned to</span>
+                        <span className="age-heading">Assigned for</span>
+                        <span>Dates</span>
                         <span>Actions</span>
                       </div>
                       {tasks
                         .slice(0, section === "overview" ? 8 : undefined)
                         .map((t) => (
-                          <TaskRow key={t.id} task={t} day={day} />
+                          <TaskRow key={t.id} task={t} day={day} showDates />
                         ))}
                       {!tasks.length && (
                         <div className="empty">
