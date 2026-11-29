@@ -496,13 +496,13 @@ h1 {
   border: 1px solid #e4e8df;
   border-radius: 10px;
   background: #fff;
-  overflow: hidden;
+  overflow-x: auto;
 }
 .task-row {
   display: grid;
   grid-template-columns:
     minmax(180px, 2.3fr) minmax(90px, 1fr) minmax(90px, 1fr)
-    95px 78px;
+    95px 114px 78px;
   align-items: center;
   gap: 12px;
   min-height: 74px;
@@ -602,6 +602,16 @@ h1 {
   display: flex;
   align-items: center;
   gap: 6px;
+}
+.task-dates {
+  display: grid;
+  gap: 4px;
+  color: #57534e;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.task-date-overdue {
+  color: #b91c1c;
 }
 .muted {
   color: #a0a898;
@@ -934,11 +944,11 @@ footer {
     padding: 0 25px;
   }
   .task-row {
-    grid-template-columns: minmax(145px, 2fr) 110px 85px 78px;
+    grid-template-columns: minmax(145px, 2fr) 110px 85px 114px 78px;
     padding: 14px;
   }
   .task-row > .age,
-  .table-head > span:nth-child(4) {
+  .table-head > .age-heading {
     display: none;
   }
   .focus-banner {
@@ -1068,12 +1078,15 @@ footer {
     grid-template-columns: 1fr;
   }
   .task-row {
-    grid-template-columns: minmax(100px, 1fr) 100px 64px;
+    grid-template-columns: minmax(100px, 1fr) 100px 114px 64px;
     gap: 7px;
     padding: 14px 12px;
   }
+  .task-table .task-row {
+    min-width: 423px;
+  }
   .task-row > .assignee,
-  .table-head > span:nth-child(3) {
+  .table-head > .assignee-heading {
     display: none;
   }
   .task-name {
@@ -1160,11 +1173,11 @@ footer {
   margin-top: 0;
 }
 .project-layout .task-row {
-  grid-template-columns: minmax(120px, 2fr) 110px minmax(75px, 1fr) 78px;
+  grid-template-columns: minmax(120px, 2fr) 110px minmax(75px, 1fr) 114px 78px;
   padding: 13px;
 }
 .project-layout .task-row > .age,
-.project-layout .table-head > span:nth-child(4) {
+.project-layout .table-head > .age-heading {
   display: none;
 }
 .module-select {
@@ -1181,10 +1194,12 @@ footer {
     gap: 15px;
   }
   .project-layout .task-row {
-    grid-template-columns: minmax(110px, 1fr) 100px 64px;
+    grid-template-columns: minmax(100px, 1fr) 100px 114px 64px;
+    gap: 7px;
+    min-width: 425px;
   }
   .project-layout .task-row > .assignee,
-  .project-layout .table-head > span:nth-child(3) {
+  .project-layout .table-head > .assignee-heading {
     display: none;
   }
 }

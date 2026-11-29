@@ -9,7 +9,15 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-export function TaskRow({ task: t, day }: { task: Task; day: string }) {
+export function TaskRow({
+  task: t,
+  day,
+  showDates = false,
+}: {
+  task: Task;
+  day: string;
+  showDates?: boolean;
+}) {
   const s = useWorkspace((s) => s);
   const path = usePathname();
   const params = useSearchParams();
@@ -17,6 +25,7 @@ export function TaskRow({ task: t, day }: { task: Task; day: string }) {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"dependency" | "delete" | null>(null);
   const [reason, setReason] = useState("");
+  const overdue = isOverdue(t.target_date, t.status, localDay());
   const run = async (body: unknown) => {
     setBusy(true);
     setError("");
@@ -51,9 +60,9 @@ export function TaskRow({ task: t, day }: { task: Task; day: string }) {
                 · {t.priority}
               </span>
             </small>
-            {t.target_date && (
-              <small className={isOverdue(t.target_date, t.status, localDay()) ? "target-date overdue" : "target-date"}>
-                Target: {t.target_date}{isOverdue(t.target_date, t.status, localDay()) && " - Overdue"}
+            {!showDates && t.target_date && (
+              <small className={overdue ? "target-date overdue" : "target-date"}>
+                Target: {t.target_date}{overdue && " - Overdue"}
               </small>
             )}
           </span>
@@ -90,6 +99,15 @@ export function TaskRow({ task: t, day }: { task: Task; day: string }) {
             "—"
           )}
         </span>
+        {showDates && (
+          <div className="task-dates">
+            <div>Created: <time dateTime={t.created_at}>{localDay(new Date(t.created_at))}</time></div>
+            <div className={overdue ? "task-date-overdue" : undefined}>
+              Target: {t.target_date ? <time dateTime={t.target_date}>{t.target_date}</time> : "-"}
+              {overdue && <span className="sr-only"> (overdue)</span>}
+            </div>
+          </div>
+        )}
         <div className="task-row-actions">
         <Button
           aria-label={
