@@ -7,6 +7,12 @@ import { ModuleOptions } from "./module-options";
 import { DeleteProject } from "./delete-project";
 
 import type { State } from "@/lib/store";
+import type { Task } from "@/lib/types";
+
+function isPending(task: Task) {
+  return task.status !== "Completed" && task.status !== "Dropped";
+}
+
 export function ModuleSidebar({
   s,
   project,
@@ -19,6 +25,8 @@ export function ModuleSidebar({
   setModal: (value: string | null) => void;
 }) {
   const modules = s.data.modules.filter((m) => m.project_id === project.id);
+  const projectTasks = s.data.tasks.filter((t) => t.project_id === project.id);
+  const pendingTasks = projectTasks.filter(isPending);
   return (
     <aside className="module-sidebar" aria-label="Project modules">
       <div className="section-heading">
@@ -41,7 +49,7 @@ export function ModuleSidebar({
       >
         All project tasks{" "}
         <span>
-          {s.data.tasks.filter((t) => t.project_id === project.id).length}
+          {pendingTasks.length}<span className="sr-only"> pending</span>
         </span>
       </Link>
       <Link
@@ -50,16 +58,12 @@ export function ModuleSidebar({
       >
         No module{" "}
         <span>
-          {
-            s.data.tasks.filter(
-              (t) => t.project_id === project.id && !t.module_id,
-            ).length
-          }
+          {pendingTasks.filter((t) => !t.module_id).length}<span className="sr-only"> pending</span>
         </span>
       </Link>
       <ReorderableList kind="module">
       {modules.map((m, i) => {
-          const items = s.data.tasks.filter((t) => t.module_id === m.id);
+          const items = projectTasks.filter((t) => t.module_id === m.id);
           return (
             <ReorderableRow key={m.id} id={m.id} name={m.name} kind="module"
               first={i === 0} last={i === modules.length - 1}>
@@ -70,8 +74,7 @@ export function ModuleSidebar({
               <span className="module-name">
                 {m.name}
                 <small>
-                  {items.filter((t) => t.status === "Completed").length}/
-                  {items.length} completed
+                  {items.filter(isPending).length} pending
                 </small>
               </span>
             </Link>
