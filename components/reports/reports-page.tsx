@@ -79,7 +79,7 @@ export function ReportsPage() {
     <div className="shell">
       <WorkspaceSidebar s={s} section="reports" today={s.data.tasks.filter((t) => myDayState(t, filters.today))} setModal={setModal} />
       <main>
-        <WorkspaceTopbar s={s} section="reports" />
+        <WorkspaceTopbar section="reports" />
         <div className="page reports-page">
           <div className="page-heading">
             <div><h1>Task reports</h1><p className="subtitle">Turn your task data into a clear, shareable PDF.</p></div>

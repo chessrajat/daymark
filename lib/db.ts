@@ -38,6 +38,18 @@ const schema = `
         CREATE TABLE IF NOT EXISTS event_attachments (event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE, attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE CASCADE, PRIMARY KEY(event_id, attachment_id));
         CREATE TABLE IF NOT EXISTS notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, body text NOT NULL DEFAULT '', is_question boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS note_attachments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), note_id uuid NOT NULL REFERENCES notes(id) ON DELETE CASCADE, name text NOT NULL, content bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS quote_images (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          position bigint GENERATED ALWAYS AS IDENTITY UNIQUE,
+          name text NOT NULL,
+          content bytea NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS quote_rotation (
+          singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
+          position bigint,
+          expires_at timestamptz
+        );
+        INSERT INTO quote_rotation (singleton) VALUES (true) ON CONFLICT DO NOTHING;
         CREATE INDEX IF NOT EXISTS note_attachments_note_idx ON note_attachments(note_id);
         CREATE INDEX IF NOT EXISTS events_task_idx ON events(task_id, created_at);
         CREATE INDEX IF NOT EXISTS tasks_project_idx ON tasks(project_id);

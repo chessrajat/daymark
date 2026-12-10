@@ -91,9 +91,9 @@ Run `node tests/auth.mjs` with AUTH_USERNAME, AUTH_PASSWORD, and JWT_SECRET set 
 
 ## People table and task filters
 
-People & teams lists teams and members in a table with open/total task counts and View tasks links. Member links open All tasks with that member selected; team links include the team queue and tasks owned by its current members. Existing team deletion and member removal controls are available in the Actions column.
+People & teams lists teams and members with open and total task counts. View tasks opens the selected member’s tasks or the selected team’s queue and member assignments. Team deletion and member removal are available in the Actions column.
 
-All tasks supports combined status, project, module, team, member, priority, and assignment-age filters. No member assigned includes team-queue tasks. No team excludes both explicit team assignments and members belonging to a team. Filters persist in the URL for sharing, reload, and browser navigation. Changing project clears the module filter. Clear filters resets filters and search.
+In a member or team task list, filters persist in the URL for sharing, reload, and browser navigation. Changing project clears the module filter. Clear filters resets the search and filters within the selected member or team.
 
 ## Component organization and task pages
 

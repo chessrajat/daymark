@@ -60,8 +60,7 @@ try {
       exact: true,
     })
     .click();
-  await page.waitForURL("**/tasks?member=*");
-  assert.equal(await page.getByLabel("Filter by member").inputValue(), member);
+  await page.waitForURL(base + "/teams?member=" + member);
   await page.getByRole("link", { name: new RegExp(name + " high") }).waitFor();
   await page.getByRole("link", { name: new RegExp(name + " low") }).waitFor();
   await page.getByLabel("Filter by priority").selectOption("High");
@@ -87,9 +86,9 @@ try {
   await page.waitForURL("**module=*");
   await page.getByRole("link", { name: new RegExp(name + " high") }).waitFor();
   await page.getByRole("button", { name: "Clear filters" }).click();
-  await page.waitForURL(base + "/tasks");
-  assert.equal(await page.getByLabel("Filter by member").inputValue(), "");
-  await page.goto(base + "/tasks?team=" + team);
+  await page.waitForURL(base + "/teams?member=" + member);
+  assert.equal(await page.getByLabel("Filter by priority").inputValue(), "");
+  await page.goto(base + "/teams?team=" + team);
   await page.getByRole("link", { name: new RegExp(name + " low") }).waitFor();
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(

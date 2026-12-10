@@ -20,7 +20,7 @@ export function TaskFilterControls({
           value={params.get("assignment") || ""}
           onChange={(e) => setFilter("assignment", e.target.value)}
         >
-          <option value="">All tasks</option>
+          <option value="">Any assignment</option>
           <option value="unassigned">Unassigned</option>
         </select>
       </label>
@@ -59,38 +59,6 @@ export function TaskFilterControls({
                 {m.name}
               </option>
             ))}
-        </select>
-      </label>
-      <label>
-        Team
-        <select
-          aria-label="Filter by team"
-          value={params.get("team") || ""}
-          onChange={(e) => setFilter("team", e.target.value)}
-        >
-          <option value="">All teams</option>
-          <option value="none">No team</option>
-          {s.data.teams.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Member
-        <select
-          aria-label="Filter by member"
-          value={params.get("member") || ""}
-          onChange={(e) => setFilter("member", e.target.value)}
-        >
-          <option value="">All members</option>
-          <option value="none">No member assigned</option>
-          {s.data.members.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
         </select>
       </label>
       <label>

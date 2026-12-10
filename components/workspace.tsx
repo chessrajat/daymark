@@ -7,8 +7,9 @@ import { TaskFilterControls } from "./workspace/task-filter-controls";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
 import { myDayState } from "@/lib/my-day";
-import { localDay, statuses, type Task } from "@/lib/types";
+import { localDay, statuses } from "@/lib/types";
 import { Leaf, ListTodo, Loader2, Plus, Users } from "lucide-react";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { CreateModal } from "./workspace/create-modal";
@@ -17,22 +18,25 @@ import { matchesFilters } from "./workspace/task-filters";
 import { TaskRow } from "./workspace/task-row";
 import { ReorderableList, ReorderableRow } from "./workspace/reorderable-row";
 import { WorkspaceTopbar } from "./workspace/topbar";
-const closed = (t: Task) => ["Completed", "Dropped"].includes(t.status);
 export function Workspace() {
   const s = useWorkspace((s) => s);
   const path = usePathname();
   const params = useSearchParams();
   const router = useRouter();
+  const section = path.split("/")[1] || "overview";
+  const scope = new URLSearchParams();
+  for (const key of ["member", "team"]) {
+    const value = params.get(key);
+    if (value && value !== "none") scope.set(key, value);
+  }
+  const peopleTasks = section === "teams" && scope.size > 0;
   function setFilter(key: string, value: string) {
     const next = new URLSearchParams(params.toString());
     if (value) next.set(key, value);
     else next.delete(key);
     if (key === "project") next.delete("module");
-    router.push("/tasks" + (next.size ? "?" + next.toString() : ""), {
-      scroll: false,
-    });
+    router.push(`/teams?${next}`, { scroll: false });
   }
-  const section = path.split("/")[1] || "overview";
   const projectId = section === "projects" ? path.split("/")[2] : undefined;
   const moduleId =
     projectId && path.split("/")[3] === "modules"
@@ -50,6 +54,8 @@ export function Workspace() {
     return () => window.clearInterval(timer);
   }, []); // store is scoped to this mounted workspace
   const project = s.data.projects.find((p) => p.id === projectId);
+  const peopleLabel = s.data.members.find((m) => m.id === scope.get("member"))?.name
+    ?? s.data.teams.find((t) => t.id === scope.get("team"))?.name;
   const module = s.data.modules.find(
     (m) => m.id === moduleId && m.project_id === projectId,
   );
@@ -66,13 +72,15 @@ export function Workspace() {
                   ? !t.module_id
                   : t.module_id === moduleId)),
           )
-        : s.data.tasks;
-  const selectedStatus = section === "tasks" ? params.get("status") || "not-completed" : status;
+        : peopleTasks
+          ? s.data.tasks.filter((t) => matchesFilters(t, scope, s.data.members))
+          : s.data.tasks;
+  const selectedStatus = peopleTasks ? params.get("status") || "not-completed" : status;
   const tasks = base.filter(
     (t) =>
       (selectedStatus === "all" ||
         (selectedStatus === "not-completed" ? t.status !== "Completed" : t.status === selectedStatus)) &&
-      (section !== "tasks" || matchesFilters(t, params, s.data.members)) &&
+      (!peopleTasks || matchesFilters(t, params, s.data.members)) &&
       `${t.title} ${t.description}`
         .toLowerCase()
         .includes(s.search.toLowerCase()),
@@ -85,7 +93,6 @@ export function Workspace() {
   } else if (moduleId) {
     tasks.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   }
-  const active = s.data.tasks.filter((t) => !closed(t));
 
   return (
     <div className="shell">
@@ -97,16 +104,14 @@ export function Workspace() {
         setModal={setModal}
       />{" "}
       <main>
-        <WorkspaceTopbar s={s} section={section} project={project} />{" "}
+        <WorkspaceTopbar section={section} project={project} />
         <div className="page">
-          <div className="page-heading">
+          {section !== "overview" && <div className="page-heading">
             <div>
               <h1>
-                {project?.name ||
+                {peopleTasks ? (peopleLabel ? `Tasks for ${peopleLabel}` : "Assigned tasks") : project?.name ||
                   {
-                    overview: "A little more clarity.",
                     "my-day": "Make room for what matters.",
-                    tasks: "Every task, in one place.",
                     teams: "Good work is a team effort.",
                   }[section] ||
                   "Projects"}
@@ -114,15 +119,13 @@ export function Workspace() {
               <p className="subtitle">
                 {project?.description ||
                   {
-                    overview: "See the big picture. Take the next small step.",
                     "my-day":
                       "A focused plan for your day. One task at a time.",
-                    tasks: "From the first idea to the final checkmark.",
                     teams: "Keep track of who’s doing what, and for how long.",
                   }[section]}
               </p>
             </div>
-            <Button
+            {peopleTasks ? <Button asChild variant="outline"><Link href="/teams">Back to People &amp; teams</Link></Button> : <Button
               onClick={() =>
                 setModal(
                   section === "teams"
@@ -139,8 +142,8 @@ export function Workspace() {
                 : s.data.projects.length
                   ? "New task"
                   : "New project"}
-            </Button>
-          </div>
+            </Button>}
+          </div>}
           {s.error && (
             <div role="alert" className="error">
               {s.error}
@@ -156,15 +159,14 @@ export function Workspace() {
             </div>
           ) : (
             <>
-              {section === "overview" && (
+              {section === "overview" ? (
                 <Overview
-                  s={s}
-                  active={active}
+                  projects={s.data.projects}
                   today={today}
+                  day={currentDay}
                   setModal={setModal}
                 />
-              )}
-              {section === "teams" ? (
+              ) : section === "teams" && !peopleTasks ? (
                 <>
                   <div className="section-heading">
                     <h2>People & workload</h2>
@@ -206,9 +208,7 @@ export function Workspace() {
                       <h2>
                         {section === "my-day"
                           ? "Your daily focus"
-                          : section === "overview"
-                            ? "Recent tasks"
-                            : module?.name ||
+                          : module?.name ||
                               (moduleId === "unfiled"
                                 ? "Tasks without a module"
                                 : "Tasks")}{" "}
@@ -237,7 +237,7 @@ export function Workspace() {
                           aria-label="Filter by status"
                           value={selectedStatus}
                           onChange={(e) =>
-                            section === "tasks"
+                            peopleTasks
                               ? setFilter(
                                   "status",
                                   e.target.value === "not-completed"
@@ -255,7 +255,7 @@ export function Workspace() {
                         </select>
                       </div>
                     </div>
-                    {section === "tasks" && (
+                    {peopleTasks && (
                       <>
                         <TaskFilterControls
                           s={s}
@@ -271,7 +271,7 @@ export function Workspace() {
                             size="sm"
                             onClick={() => {
                               s.setSearch("");
-                              router.push("/tasks", { scroll: false });
+                              router.push(`/teams?${scope}`, { scroll: false });
                             }}
                           >
                             Clear filters
@@ -296,7 +296,7 @@ export function Workspace() {
                             </ReorderableRow>
                           ))}
                         </ReorderableList>
-                      ) : tasks.slice(0, section === "overview" ? 8 : undefined).map((t) => (
+                      ) : tasks.map((t) => (
                           <TaskRow key={t.id} task={t} day={day} showDates />
                         ))}
                       {!tasks.length && (
@@ -342,10 +342,10 @@ export function Workspace() {
               )}
             </>
           )}
-          <footer>
+          {section !== "overview" && <footer>
             Less noise. More forward motion.
             <Leaf size={13} />
-          </footer>
+          </footer>}
         </div>
       </main>
       <CreateModal

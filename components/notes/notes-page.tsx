@@ -1,11 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useWorkspace } from "@/lib/store";
-import { localDay } from "@/lib/types";
-import { myDayState } from "@/lib/my-day";
-import { WorkspaceSidebar } from "@/components/workspace/sidebar";
-import { CreateModal } from "@/components/workspace/create-modal";
-import { LogoutButton } from "@/components/logout-button";
+import Link from "next/link";
+import { ArrowDownUp, CircleHelp, Files, FileText, MoreHorizontal, Notebook, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,26 +10,18 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { AttachmentStrip } from "@/components/tasks/attachment-strip";
-type Note = {
-  id: string;
-  title: string;
-  body: string;
-  is_question: boolean;
-  updated_at: string;
-  attachments: { id: string; name: string; size: number }[];
-};
+import type { Note } from "@/lib/note-content";
+import { NotePreview } from "./note-preview";
 export function NotesPage() {
-  const s = useWorkspace((s) => s);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [questions, setQuestions] = useState(false);
-  const [editing, setEditing] = useState<Note | null | undefined>(undefined);
+  const [sort, setSort] = useState("recent");
+  const [viewing, setViewing] = useState<Note | null>(null);
   const [deleting, setDeleting] = useState<Note | null>(null);
   const [busy, setBusy] = useState(false);
-  const [modal, setModal] = useState<string | null>(null);
-  const [day, setDay] = useState("");
   async function reload() {
     const r = await fetch("/api/notes");
     const data = await r.json();
@@ -42,124 +30,142 @@ export function NotesPage() {
     setLoading(false);
   }
   useEffect(() => {
-    setDay(localDay());
-    void s.refresh();
     reload().catch((e) => {
       setError(e.message);
       setLoading(false);
     });
+    function closeNoteOptions(event: PointerEvent) {
+      const options = document.querySelector<HTMLDetailsElement>(".note-options[open]");
+      if (options && !options.contains(event.target as Node)) options.open = false;
+    }
+    document.addEventListener("pointerdown", closeNoteOptions);
+    return () => document.removeEventListener("pointerdown", closeNoteOptions);
   }, []);
   const visible = notes.filter(
     (n) =>
       (!questions || n.is_question) &&
       (n.title + " " + n.body).toLowerCase().includes(query.toLowerCase()),
-  );
+  ).sort((a, b) => {
+    if (sort === "title") return a.title.localeCompare(b.title);
+    const difference = Date.parse(b.updated_at) - Date.parse(a.updated_at);
+    return sort === "oldest" ? -difference : difference;
+  });
   return (
-    <div className="shell">
-      <WorkspaceSidebar
-        s={s}
-        section="notes"
-        today={s.data.tasks.filter((t) => myDayState(t, day))}
-        setModal={setModal}
-      />
-      <main>
-        <header className="topbar">
-          <span>Workspace / Notes</span>
-          <div className="ml-auto">
-            <LogoutButton />
-          </div>
-        </header>
-        <div className="page">
-          <div className="page-heading">
-            <div>
-              <h1>Notes & questions</h1>
-              <p className="subtitle">
-                Keep ideas, references, and open questions together.
-              </p>
-            </div>
-            <Button onClick={() => setEditing(null)}>New note</Button>
-          </div>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-              <Button
-                variant="outline"
-                onClick={() =>
-                  reload()
-                    .then(() => setError(""))
-                    .catch((e) => setError(e.message))
-                }
-              >
-                Retry
-              </Button>
+    <>
+      <div className="notes-content">
+        <div className="notes-heading">
+          <span className="notes-icon notes-heading-icon"><Notebook aria-hidden="true" /></span>
+          <div className="notes-heading-copy">
+            <h1>Notes & questions</h1>
+            <p className="subtitle">
+              Keep ideas, references, and open questions together.
             </p>
-          )}
-          <div className="flex flex-wrap items-center gap-4 mb-6">
+          </div>
+          <Button className="notes-new" asChild><Link href="/notes/new"><Plus size={21} aria-hidden="true" /> New note</Link></Button>
+        </div>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+            <Button
+              variant="outline"
+              onClick={() =>
+                reload()
+                  .then(() => setError(""))
+                  .catch((e) => setError(e.message))
+              }
+            >
+              Retry
+            </Button>
+          </p>
+        )}
+        <div className="notes-toolbar">
+          <label className="notes-search">
+            <Search size={22} aria-hidden="true" />
             <input
+              type="search"
               aria-label="Search notes"
               placeholder="Search notes…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={questions}
-                onChange={(e) => setQuestions(e.target.checked)}
-              />
-              Questions only
-            </label>
-            <span className="muted">{visible.length} notes</span>
+          </label>
+          <div className="notes-filters" role="group" aria-label="Filter notes">
+            <button type="button" aria-pressed={!questions} onClick={() => setQuestions(false)}>
+              <Files size={20} aria-hidden="true" /> All notes
+            </button>
+            <button type="button" aria-pressed={questions} onClick={() => setQuestions(true)}>
+              <CircleHelp size={20} aria-hidden="true" /> Questions
+            </button>
           </div>
-          {loading ? (
-            <p>Loading notes…</p>
-          ) : !visible.length ? (
-            <div className="empty">
-              {notes.length ? "No matching notes." : "Create your first note."}
-            </div>
-          ) : (
-            <div className="notes-list">
-              {visible.map((n) => (
-                <article className="note-card" key={n.id}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h2>{n.title}</h2>
-                    <div className="flex items-center gap-2">
-                      {n.is_question && <span className="badge">Question</span>}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setEditing(n)}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-red-700"
-                        onClick={() => setDeleting(n)}
-                      >
-                        Delete
-                      </Button>
-                    </div>
-                  </div>
-                  <p className="note-body">{n.body}</p>
-                  <AttachmentStrip attachments={n.attachments} />
-                  <small className="muted">
-                    Updated {new Date(n.updated_at).toLocaleString()}
-                  </small>
-                </article>
-              ))}
-            </div>
-          )}
+          <label className="notes-sort">
+            <ArrowDownUp size={21} aria-hidden="true" />
+            <select aria-label="Sort notes" value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="recent">Last edited</option>
+              <option value="oldest">Oldest edited</option>
+              <option value="title">Title A–Z</option>
+            </select>
+          </label>
         </div>
-      </main>
-      <CreateModal kind={modal} close={() => setModal(null)} day={day} />
-      {editing !== undefined && (
-        <NoteEditor
-          note={editing}
-          close={() => setEditing(undefined)}
-          saved={reload}
-        />
+        {loading ? (
+          <p>Loading notes…</p>
+        ) : !visible.length ? (
+          <div className="empty">
+            {notes.length ? "No matching notes." : "Create your first note."}
+          </div>
+        ) : (
+          <div className="notes-list">
+            {visible.map((n) => (
+              <article className="note-card" key={n.id}>
+                <button type="button" className="note-open" onClick={() => setViewing(n)} aria-haspopup="dialog">
+                  <span className="notes-icon">
+                    {n.is_question ? <CircleHelp aria-hidden="true" /> : <FileText aria-hidden="true" />}
+                  </span>
+                  <span className="note-summary">
+                    <strong>{n.title}</strong>
+                    <span className="note-excerpt">{n.body.trim() || "No content yet"}</span>
+                  </span>
+                </button>
+                <time className="note-edited" dateTime={n.updated_at}>
+                  {new Date(n.updated_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}
+                </time>
+                <details className="project-options note-options" name="note-options"
+                  onBlur={(e) => {
+                    if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.currentTarget.open = false;
+                      e.currentTarget.querySelector("summary")?.focus();
+                    }
+                  }}>
+                  <summary aria-label={`Options for ${n.title}`}><MoreHorizontal size={23} aria-hidden="true" /></summary>
+                  <div className="project-options-panel">
+                      <Button size="sm" variant="ghost" className="module-option" asChild>
+                        <Link href={`/notes/${n.id}`}><Pencil size={15} aria-hidden="true" /> Edit note</Link>
+                    </Button>
+                    <Button size="sm" variant="ghost" className="project-delete-option" onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      setDeleting(n);
+                    }}>
+                      <Trash2 size={15} aria-hidden="true" /> Delete note
+                    </Button>
+                  </div>
+                </details>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+      {viewing && (
+        <Dialog open onOpenChange={(open) => { if (!open) setViewing(null); }}>
+          <DialogContent>
+            <DialogTitle className="text-xl font-semibold break-words">{viewing.title}</DialogTitle>
+            <DialogDescription className="sr-only">Note and attachments</DialogDescription>
+            <div className="my-4"><NotePreview body={viewing.body} /></div>
+            {viewing.attachments.length > 0 && <AttachmentStrip attachments={viewing.attachments} />}
+            <Button variant="outline" asChild><Link href={`/notes/${viewing.id}`}>Edit note</Link></Button>
+          </DialogContent>
+        </Dialog>
       )}
       <Dialog
         open={!!deleting}
@@ -203,160 +209,6 @@ export function NotesPage() {
           </Button>
         </DialogContent>
       </Dialog>
-    </div>
-  );
-}
-function NoteEditor({
-  note,
-  close,
-  saved,
-}: {
-  note: Note | null;
-  close: () => void;
-  saved: () => Promise<void>;
-}) {
-  const [files, setFiles] = useState<File[]>([]);
-  const [removed, setRemoved] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) close();
-      }}
-    >
-      <DialogContent>
-        <DialogTitle>{note ? "Edit note" : "New note"}</DialogTitle>
-        <DialogDescription className="my-3">
-          Write a note, add supporting files, or mark it as a question.
-        </DialogDescription>
-        <form
-          className="form-stack"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError("");
-            const form = new FormData(e.currentTarget);
-            form.set("is_question", form.has("is_question") ? "true" : "false");
-            if (note) form.set("id", note.id);
-            files.forEach((f) => form.append("files", f));
-            removed.forEach((id) => form.append("remove", id));
-            try {
-              const r = await fetch("/api/notes", {
-                method: "POST",
-                body: form,
-              });
-              if (!r.ok) throw Error((await r.json()).error);
-              await saved();
-              close();
-            } catch (e) {
-              setError((e as Error).message);
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <label>
-            Title
-            <input
-              name="title"
-              required
-              maxLength={200}
-              defaultValue={note?.title}
-              disabled={busy}
-            />
-          </label>
-          <label>
-            Note
-            <textarea
-              name="body"
-              rows={8}
-              maxLength={50000}
-              defaultValue={note?.body}
-              disabled={busy}
-            />
-          </label>
-          <label>
-            <span>
-              <input
-                style={{ width: "auto" }}
-                type="checkbox"
-                name="is_question"
-                defaultChecked={note?.is_question}
-                disabled={busy}
-              />{" "}
-              Tag as question
-            </span>
-          </label>
-          {note?.attachments
-            .filter((a) => !removed.includes(a.id))
-            .map((a) => (
-              <div
-                className="flex items-center justify-between gap-2"
-                key={a.id}
-              >
-                <span className="truncate" title={a.name}>
-                  {a.name}
-                </span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => setRemoved([...removed, a.id])}
-                >
-                  Remove
-                </Button>
-              </div>
-            ))}
-          <label>
-            Add attachments
-            <input
-              type="file"
-              multiple
-              disabled={busy}
-              onChange={(e) => {
-                const next = [...files, ...Array.from(e.target.files || [])];
-                e.target.value = "";
-                if (
-                  next.length > 10 ||
-                  next.some((f) => !f.size || f.size > 10 * 1024 * 1024) ||
-                  next.reduce((n, f) => n + f.size, 0) > 25 * 1024 * 1024
-                ) {
-                  setError(
-                    "Up to 10 non-empty files, 10 MB each and 25 MB total per save.",
-                  );
-                  return;
-                }
-                setError("");
-                setFiles(next);
-              }}
-            />
-          </label>
-          <ul className="attachment-chips">
-            {files.map((f, i) => (
-              <li key={i} title={f.name}>
-                <span className="attachment-chip-name">{f.name}</span>
-                <button
-                  type="button"
-                  disabled={busy}
-                  aria-label={"Remove " + f.name}
-                  onClick={() => setFiles(files.filter((_, j) => i !== j))}
-                >
-                  ×
-                </button>
-              </li>
-            ))}
-          </ul>
-          {error && (
-            <p role="alert" className="error">
-              {error}
-            </p>
-          )}
-          <Button disabled={busy}>{busy ? "Saving…" : "Save note"}</Button>
-        </form>
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }

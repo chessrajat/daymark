@@ -1,39 +1,46 @@
-"use client";
 import { LogoutButton } from "@/components/logout-button";
-import { useWorkspace } from "@/lib/store";
-import { ChevronRight, Search } from "lucide-react";
-function useWorkspaceState() {
-  return useWorkspace((s) => s);
+import { Button } from "@/components/ui/button";
+import type { Project } from "@/lib/types";
+import { ChevronRight, Settings } from "lucide-react";
+import Link from "next/link";
+
+const sectionLabels: Record<string, string> = {
+  overview: "Overview",
+  "my-day": "My Day",
+  notes: "Notes",
+  reports: "Reports",
+  teams: "People & teams",
+  settings: "Settings",
+};
+
+export function WorkspaceActions({ inSettings = false }: { inSettings?: boolean }) {
+  return (
+    <div className="topbar-actions workspace-actions">
+      <Button variant="ghost" size="icon" asChild>
+        <Link href="/settings" aria-label="Settings" title="Settings" aria-current={inSettings ? "page" : undefined}>
+          <Settings size={18} aria-hidden="true" />
+        </Link>
+      </Button>
+      <LogoutButton />
+    </div>
+  );
 }
+
 export function WorkspaceTopbar({
-  s,
   section,
   project,
 }: {
-  s: ReturnType<typeof useWorkspaceState>;
   section: string;
-  project?: import("@/lib/types").Project;
+  project?: Project;
 }) {
   return (
-    <>
-      <header className="topbar">
-        <div className="breadcrumb">
-          Workspace <ChevronRight size={14} />
-          <span>
-            {project?.name ||
-              {
-                overview: "Overview",
-                "my-day": "My Day",
-                tasks: "All tasks",
-                reports: "Reports",
-                teams: "People & teams",
-              }[section] ||
-              "Projects"}
-          </span>
-        </div>
-        
-        <LogoutButton />
-      </header>
-    </>
+    <header className="topbar">
+      <nav aria-label="Breadcrumb" className="breadcrumb">
+        <Link href="/">Workspace</Link>
+        <ChevronRight size={14} aria-hidden="true" />
+        <span aria-current="page">{project?.name || sectionLabels[section] || "Projects"}</span>
+      </nav>
+      <WorkspaceActions inSettings={section === "settings"} />
+    </header>
   );
 }

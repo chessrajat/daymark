@@ -36,7 +36,7 @@ try {
     project_id: project,
     name: "Delivery",
   });
-  await page.goto(base + "/tasks?project=" + project);
+  await page.goto(base + "/projects/" + project);
   await page.getByRole("link", { name: /Task page workflow/ }).click();
   await page.waitForURL("**/tasks/" + task + "?**");
   assert.equal(await page.getByRole("dialog").count(), 0);
@@ -93,7 +93,7 @@ try {
   await page
     .getByRole("link", { name: "← Back to tasks", exact: true })
     .click();
-  await page.waitForURL(base + "/tasks?project=" + project);
+  await page.waitForURL(base + "/projects/" + project);
   assert.equal(
     await page.getByLabel("Filter by project").inputValue(),
     project,

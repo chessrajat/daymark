@@ -1,15 +1,12 @@
 import { authGuard } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { readNotes } from "@/lib/notes";
 import { z } from "zod";
 export async function GET(req: Request) {
   const denied = await authGuard(req);
   if (denied) return denied;
   try {
-    const p = await db();
-    const result = await p.query(
-      "SELECT n.*, COALESCE((SELECT json_agg(json_build_object('id',a.id,'name',a.name,'size',octet_length(a.content)) ORDER BY a.created_at,a.id) FROM note_attachments a WHERE a.note_id=n.id),'[]'::json) AS attachments FROM notes n ORDER BY updated_at DESC",
-    );
-    return Response.json(result.rows);
+    return Response.json(await readNotes());
   } catch {
     return Response.json({ error: "Could not load notes." }, { status: 503 });
   }
