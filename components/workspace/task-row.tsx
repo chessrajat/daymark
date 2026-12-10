@@ -2,21 +2,24 @@
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
+import { myDayState } from "@/lib/my-day";
 import { isOverdue } from "@/lib/target-date";
-import { assignedDays, localDay, statuses, type Task } from "@/lib/types";
-import { Check, Clock3, Sun, Trash2 } from "lucide-react";
+import { localDay, priorities, statuses, type Task } from "@/lib/types";
+import { CalendarDays, Check, Sun, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 export function TaskRow({
   task: t,
   day,
   showDates = false,
+  carried = false,
 }: {
   task: Task;
   day: string;
   showDates?: boolean;
+  carried?: boolean;
 }) {
   const s = useWorkspace((s) => s);
   const path = usePathname();
@@ -25,6 +28,11 @@ export function TaskRow({
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<"dependency" | "delete" | null>(null);
   const [reason, setReason] = useState("");
+  const [descriptionOpen, setDescriptionOpen] = useState(false);
+  const descriptionId = useId();
+  const inMyDay = !!myDayState(t, day);
+  const projectName = s.data.projects.find((p) => p.id === t.project_id)?.name;
+  const moduleName = s.data.modules.find((module) => module.id === t.module_id)?.name;
   const overdue = isOverdue(t.target_date, t.status, localDay());
   const run = async (body: unknown) => {
     setBusy(true);
@@ -41,32 +49,42 @@ export function TaskRow({
     }
   };
   return (
-    <div>
+    <div className={carried ? "task-carried" : undefined}>
       <div className="task-row">
-        <Link
-          className="task-name"
-          href={`/tasks/${t.id}?from=${encodeURIComponent(path + (params.size ? "?" + params.toString() : ""))}`}
-        >
-          <span
-            className={`task-circle ${t.status === "Completed" ? "done" : ""}`}
-          >
+        <div className="task-name">
+          <span className={`task-circle ${t.status === "Completed" ? "done" : ""}`} aria-hidden="true">
             {t.status === "Completed" && <Check size={12} />}
           </span>
-          <span>
-            <strong>{t.title}</strong>
-            <small>
-              {s.data.projects.find((p) => p.id === t.project_id)?.name}{" "}
-              <span className={`priority priority-${t.priority.toLowerCase()}`}>
-                · {t.priority}
-              </span>
+          <div className="task-name-content">
+            <Link href={`/tasks/${t.id}?from=${encodeURIComponent(path + (params.size ? "?" + params.toString() : ""))}`}>
+              <strong>{t.title}</strong>
+            </Link>
+            {carried && <span className="sr-only">Carried over from an earlier day</span>}
+            <small className="task-meta">
+              <span>{projectName} · {moduleName || "No module"}</span>
+              <select
+                className={`task-chip task-priority-${t.priority.toLowerCase()}`}
+                aria-label={`Priority for ${t.title}`}
+                disabled={busy}
+                value={t.priority}
+                onChange={(event) => void run({ action: "set_priority", id: t.id, priority: event.target.value })}
+              >
+                {priorities.map((priority) => <option key={priority}>{priority}</option>)}
+              </select>
+              {t.description.trim() && (
+                <button type="button" className="task-chip" aria-expanded={descriptionOpen}
+                  aria-controls={descriptionId} onClick={() => setDescriptionOpen(!descriptionOpen)}>
+                  {descriptionOpen ? "Hide description" : "View description"}
+                </button>
+              )}
             </small>
             {!showDates && t.target_date && (
               <small className={overdue ? "target-date overdue" : "target-date"}>
                 Target: {t.target_date}{overdue && " - Overdue"}
               </small>
             )}
-          </span>
-        </Link>
+          </div>
+        </div>
         <select
           className={`badge task-list-status status-${t.status.toLowerCase().replaceAll(" ", "-")}`}
           aria-label={`Status for ${t.title}`}
@@ -89,21 +107,37 @@ export function TaskRow({
               <span className="muted">Unassigned</span>
             )}
         </span>
-        <span className="age">
-          {t.assigned_at ? (
-            <>
-              <Clock3 size={13} />
-              {assignedDays(t.assigned_at)} days
-            </>
-          ) : (
-            "—"
-          )}
-        </span>
         {showDates && (
           <div className="task-dates">
             <div>Created: <time dateTime={t.created_at}>{localDay(new Date(t.created_at))}</time></div>
             <div className={overdue ? "task-date-overdue" : undefined}>
-              Target: {t.target_date ? <time dateTime={t.target_date}>{t.target_date}</time> : "-"}
+              {t.target_date ? <>Target: <time dateTime={t.target_date}>{t.target_date}</time></> : (
+                <label className="task-chip task-date-action">
+                  <CalendarDays size={12} aria-hidden="true" />
+                  Set target
+                  <input type="date" className="update-date-picker" min={localDay()} max="9999-12-31"
+                    aria-label={`Set target date for ${t.title}`} disabled={busy}
+                    onClick={(event) => {
+                      try { event.currentTarget.showPicker(); } catch { /* Use the native date control. */ }
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        try {
+                          event.currentTarget.showPicker();
+                          event.preventDefault();
+                        } catch { /* Keep the native keyboard behavior. */ }
+                      }
+                    }}
+                    onChange={async (event) => {
+                      const input = event.currentTarget;
+                      if (input.value && input.validity.valid) {
+                        const saved = await run({ action: "set_target_date", id: t.id, target_date: input.value });
+                        if (!saved) input.value = "";
+                      }
+                    }}
+                  />
+                </label>
+              )}
               {overdue && <span className="sr-only"> (overdue)</span>}
             </div>
           </div>
@@ -111,20 +145,20 @@ export function TaskRow({
         <div className="task-row-actions">
         <Button
           aria-label={
-            t.my_days.includes(day) ? "Remove from My Day" : "Add to My Day"
+            inMyDay ? "Remove from My Day" : "Add to My Day"
           }
           size="icon"
           variant="ghost"
           disabled={busy || !day}
           className={
-            t.my_days.includes(day) ? "text-amber-600 bg-amber-50" : ""
+            inMyDay ? "text-amber-600 bg-amber-50" : ""
           }
           onClick={() =>
             run({
               action: "day",
               id: t.id,
               day,
-              included: !t.my_days.includes(day),
+              included: !inMyDay,
             })
           }
         >
@@ -137,6 +171,12 @@ export function TaskRow({
         </Button>
         </div>
       </div>
+      {t.description.trim() && (
+        <div id={descriptionId} className="task-description-preview" hidden={!descriptionOpen}
+          tabIndex={descriptionOpen ? 0 : undefined} role="region" aria-label={`Description for ${t.title}`}>
+          {t.description}
+        </div>
+      )}
       {!dialog && error && (
         <p role="alert" className="error">
           {error}

@@ -16,7 +16,10 @@ type ListState = {
 };
 const ReorderContext = createContext<ListState | null>(null);
 
-export function ReorderableList({ kind, children }: { kind: "project" | "module"; children: ReactNode }) {
+export function ReorderableList(props: { children: ReactNode } & (
+  { kind: "project" | "module" } | { kind: "my-day"; day: string; taskIds: string[] }
+)) {
+  const { kind, children } = props;
   const command = useWorkspace((s) => s.command);
   const listRef = useRef<HTMLDivElement>(null);
   const activeRef = useRef<string | null>(null);
@@ -40,6 +43,12 @@ export function ReorderableList({ kind, children }: { kind: "project" | "module"
     targetRef.current = null;
     setActive(null);
     setTarget(null);
+  }
+  function place(id: string, destination: Target) {
+    const target = { id, target_id: destination.id, placement: destination.placement };
+    return save(props.kind === "my-day"
+      ? { action: "place_my_day_task", day: props.day, ...target }
+      : { action: kind === "project" ? "place_project" : "place_module", ...target });
   }
   const value: ListState = {
     active, target, busy,
@@ -65,13 +74,18 @@ export function ReorderableList({ kind, children }: { kind: "project" | "module"
       const id = activeRef.current;
       const destination = targetRef.current;
       cancel();
-      if (id && destination) void save({
-        action: kind === "project" ? "place_project" : "place_module",
-        id, target_id: destination.id, placement: destination.placement,
-      });
+      if (id && destination) void place(id, destination);
     },
     cancel,
     keyboardMove(id, direction) {
+      if (props.kind === "my-day") {
+        const index = props.taskIds.indexOf(id);
+        const neighbor = props.taskIds[index + (direction === "up" ? -1 : 1)];
+        if (index >= 0 && neighbor) {
+          void place(id, { id: neighbor, placement: direction === "up" ? "before" : "after" });
+        }
+        return;
+      }
       void save({ action: kind === "project" ? "move_project" : "reorder_module", id, direction });
     },
   };

@@ -6,6 +6,7 @@ import { TaskFilterControls } from "./workspace/task-filter-controls";
 
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
+import { myDayState } from "@/lib/my-day";
 import { localDay, statuses, type Task } from "@/lib/types";
 import { Leaf, ListTodo, Loader2, Plus, Users } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -14,6 +15,7 @@ import { CreateModal } from "./workspace/create-modal";
 import { WorkspaceSidebar } from "./workspace/sidebar";
 import { matchesFilters } from "./workspace/task-filters";
 import { TaskRow } from "./workspace/task-row";
+import { ReorderableList, ReorderableRow } from "./workspace/reorderable-row";
 import { WorkspaceTopbar } from "./workspace/topbar";
 const closed = (t: Task) => ["Completed", "Dropped"].includes(t.status);
 export function Workspace() {
@@ -38,16 +40,20 @@ export function Workspace() {
       : undefined;
   const [modal, setModal] = useState<string | null>(null);
   const [status, setStatus] = useState("not-completed");
-  const [day, setDay] = useState("");
+  const [currentDay, setCurrentDay] = useState("");
+  const [chosenDay, setChosenDay] = useState<string | null>(null);
+  const day = chosenDay ?? currentDay;
   useEffect(() => {
-    setDay(localDay());
+    setCurrentDay(localDay());
+    const timer = window.setInterval(() => setCurrentDay(localDay()), 30_000);
     void s.refresh();
+    return () => window.clearInterval(timer);
   }, []); // store is scoped to this mounted workspace
   const project = s.data.projects.find((p) => p.id === projectId);
   const module = s.data.modules.find(
     (m) => m.id === moduleId && m.project_id === projectId,
   );
-  const today = s.data.tasks.filter((t) => t.my_days.includes(day));
+  const today = s.data.tasks.filter((t) => myDayState(t, day));
   const base =
     section === "my-day"
       ? today
@@ -71,7 +77,12 @@ export function Workspace() {
         .toLowerCase()
         .includes(s.search.toLowerCase()),
   );
-  if (moduleId) {
+  if (section === "my-day") {
+    const unplaced = Number.MAX_SAFE_INTEGER;
+    tasks.sort((a, b) =>
+      (a.my_day_positions?.[day] ?? unplaced) - (b.my_day_positions?.[day] ?? unplaced),
+    );
+  } else if (moduleId) {
     tasks.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
   }
   const active = s.data.tasks.filter((t) => !closed(t));
@@ -210,7 +221,7 @@ export function Workspace() {
                               aria-label="Planning date"
                               type="date"
                               value={day}
-                              onChange={(e) => setDay(e.target.value)}
+                              onChange={(e) => setChosenDay(e.target.value)}
                             />
                             <Button
                               variant="outline"
@@ -268,18 +279,24 @@ export function Workspace() {
                         </div>
                       </>
                     )}
-                    <div className="task-table">
+                    <div className={section === "my-day" ? "task-table my-day-task-table" : "task-table"}>
                       <div className="task-row table-head">
                         <span>Task name</span>
                         <span>Status</span>
                         <span className="assignee-heading">Assigned to</span>
-                        <span className="age-heading">Assigned for</span>
                         <span>Dates</span>
                         <span>Actions</span>
                       </div>
-                      {tasks
-                        .slice(0, section === "overview" ? 8 : undefined)
-                        .map((t) => (
+                      {section === "my-day" && tasks.length > 0 ? (
+                        <ReorderableList key={day} kind="my-day" day={day} taskIds={tasks.map((t) => t.id)}>
+                          {tasks.map((t, index) => (
+                            <ReorderableRow key={t.id} id={t.id} name={t.title}
+                              first={index === 0} last={index === tasks.length - 1}>
+                              <TaskRow task={t} day={day} showDates carried={myDayState(t, day) === "carried"} />
+                            </ReorderableRow>
+                          ))}
+                        </ReorderableList>
+                      ) : tasks.slice(0, section === "overview" ? 8 : undefined).map((t) => (
                           <TaskRow key={t.id} task={t} day={day} showDates />
                         ))}
                       {!tasks.length && (

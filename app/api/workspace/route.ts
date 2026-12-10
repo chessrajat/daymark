@@ -15,7 +15,17 @@ export async function GET(req: Request) {
       p.query("SELECT * FROM teams ORDER BY name"),
       p.query("SELECT m.*, a.username AS account_username FROM members m LEFT JOIN member_accounts a ON a.member_id=m.id ORDER BY m.name"),
       p.query(
-        "SELECT t.*, to_char(t.target_date, 'YYYY-MM-DD') AS target_date, COALESCE((SELECT json_agg(to_char(day, 'YYYY-MM-DD')) FROM my_days WHERE task_id=t.id),'[]'::json) AS my_days FROM tasks t ORDER BY created_at DESC",
+        `SELECT t.*, to_char(t.target_date, 'YYYY-MM-DD') AS target_date,
+                plan.my_days, plan.my_day_positions, plan.my_day_removals
+         FROM tasks t CROSS JOIN LATERAL (
+           SELECT COALESCE(json_agg(to_char(day, 'YYYY-MM-DD') ORDER BY day)
+                    FILTER (WHERE entry_kind='planned'), '[]'::json) AS my_days,
+                  COALESCE(json_agg(to_char(day, 'YYYY-MM-DD') ORDER BY day)
+                    FILTER (WHERE entry_kind='removed'), '[]'::json) AS my_day_removals,
+                  COALESCE(json_object_agg(to_char(day, 'YYYY-MM-DD'), position)
+                    FILTER (WHERE position IS NOT NULL), '{}'::json) AS my_day_positions
+           FROM my_days WHERE task_id=t.id
+         ) plan ORDER BY t.created_at DESC, t.id`,
       ),
       p.query("SELECT * FROM modules ORDER BY position, created_at, id"),
     ]);
@@ -61,7 +71,39 @@ export async function POST(req: Request) {
     let id: string | undefined;
     let message = "";
     let kind: string = d.action;
-    if (d.action === "move_project" || d.action === "reorder_module" || d.action === "place_project" || d.action === "place_module") {
+    if (d.action === "place_my_day_task") {
+      id = d.id;
+      const { rows } = await c.query<{ task_id: string }>(
+        `SELECT t.id AS task_id FROM tasks t
+         JOIN LATERAL (
+           SELECT day, entry_kind FROM my_days
+           WHERE task_id=t.id AND day <= $1 AND entry_kind <> 'order'
+           ORDER BY day DESC LIMIT 1
+         ) latest ON latest.entry_kind='planned'
+         LEFT JOIN my_days m ON m.task_id=t.id AND m.day=$1
+         WHERE latest.day=$1 OR t.status NOT IN ('Completed','Dropped')
+         ORDER BY m.position NULLS LAST, t.created_at DESC, t.id`,
+        [d.day],
+      );
+      const list = rows.map((row) => row.task_id);
+      const index = list.indexOf(id);
+      if (index === -1 || !list.includes(d.target_id)) {
+        await c.query("ROLLBACK");
+        return Response.json({ error: "Choose tasks from the same My Day list." }, { status: 400 });
+      }
+      if (id !== d.target_id) {
+        list.splice(index, 1);
+        const target = list.indexOf(d.target_id) + (d.placement === "after" ? 1 : 0);
+        list.splice(target, 0, id);
+        await c.query(
+          `INSERT INTO my_days(task_id,day,entry_kind,position)
+           SELECT id,$1,'order',position::integer
+           FROM unnest($2::uuid[]) WITH ORDINALITY AS ordered(id,position)
+           ON CONFLICT (task_id,day) DO UPDATE SET position=EXCLUDED.position`,
+          [d.day, list],
+        );
+      }
+    } else if (d.action === "move_project" || d.action === "reorder_module" || d.action === "place_project" || d.action === "place_module") {
       id = d.id;
       const isModule = d.action === "reorder_module" || d.action === "place_module";
       const table = isModule ? "modules" : "projects";
@@ -414,12 +456,16 @@ export async function POST(req: Request) {
         );
         message = `Assignment changed from ${[oldM, oldT].filter(Boolean).join(" · ") || "Unassigned"} to ${[m?.name, team?.name].filter(Boolean).join(" · ") || "Unassigned"}`;
       }
-      if (d.action === "update" && d.target_date !== undefined &&
+      if ((d.action === "update" || d.action === "set_target_date") && d.target_date !== undefined &&
         isPastTargetDateChange(t.target_date, d.target_date, localDay())) {
         await c.query("ROLLBACK");
         return Response.json({ error: "Target date cannot be earlier than today." }, { status: 400 });
       }
       if (d.action === "update") message = d.message;
+      if (d.action === "set_priority" && d.priority !== t.priority) {
+        await c.query("UPDATE tasks SET priority=$2 WHERE id=$1", [id, d.priority]);
+        message = `Priority changed from ${t.priority} to ${d.priority}`;
+      }
       if (d.action === "status" || d.action === "update") {
         let change;
         try { change = statusChange(t, d); }
@@ -432,23 +478,21 @@ export async function POST(req: Request) {
           message = [message, change.message].filter(Boolean).join("\n");
         }
       }
-      if ((d.action === "edit" || d.action === "update") && d.target_date !== undefined) {
+      if ((d.action === "edit" || d.action === "update" || d.action === "set_target_date") && d.target_date !== undefined) {
         const change = targetDateChange(t.target_date, d.target_date);
         if (change) {
           await c.query("UPDATE tasks SET target_date=$2 WHERE id=$1", [id, d.target_date]);
-          message += `\n${change}`;
+          message = [message, change].filter(Boolean).join("\n");
         }
       }
       if (d.action === "day") {
-        const result = d.included
-          ? await c.query(
-              "INSERT INTO my_days(task_id,day) VALUES($1,$2) ON CONFLICT DO NOTHING",
-              [id, d.day],
-            )
-          : await c.query("DELETE FROM my_days WHERE task_id=$1 AND day=$2", [
-              id,
-              d.day,
-            ]);
+        const result = await c.query(
+          `INSERT INTO my_days(task_id,day,entry_kind) VALUES($1,$2,$3)
+           ON CONFLICT (task_id,day) DO UPDATE SET entry_kind=EXCLUDED.entry_kind,
+             position=CASE WHEN EXCLUDED.entry_kind='removed' THEN NULL ELSE my_days.position END
+           WHERE my_days.entry_kind <> EXCLUDED.entry_kind`,
+          [id, d.day, d.included ? "planned" : "removed"],
+        );
         if (result.rowCount)
           message = `${d.included ? "Added to" : "Removed from"} My Day · ${d.day}`;
       }
