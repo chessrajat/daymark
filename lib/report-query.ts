@@ -24,7 +24,7 @@ export async function loadReport(filters: ReportFilters) {
   const dateField = filters.date_field === "target" ? "t.target_date" : `(t.${filters.date_field === "created" ? "created_at" : "updated_at"} AT TIME ZONE ${timezone})::date`;
   if (filters.from) clauses.push(`${dateField} >= ${bind(filters.from)}::date`);
   if (filters.to) clauses.push(`${dateField} <= ${bind(filters.to)}::date`);
-  if (filters.my_day) clauses.push(`EXISTS(SELECT 1 FROM my_days d WHERE d.task_id=t.id AND d.day=${bind(filters.my_day)}::date)`);
+  if (filters.my_day) clauses.push(`EXISTS(SELECT 1 FROM my_days d WHERE d.task_id=t.id AND d.day=${bind(filters.my_day)}::date AND d.entry_kind='planned')`);
   const sort = { target: "t.target_date ASC NULLS LAST", created: "t.created_at DESC", title: "lower(t.title)", status: "t.status", assignee: "assignee_name" }[filters.sort];
   const result = await p.query<ReportRow>(`
     SELECT t.id,t.title,t.status,t.priority,to_char(t.target_date,'YYYY-MM-DD') AS target_date,t.dependency_reason,

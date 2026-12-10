@@ -7,6 +7,7 @@ export const statuses = [
   "Completed",
   "Dropped",
 ] as const;
+export const priorities = ["Low", "Medium", "High"] as const;
 export type Project = {
   id: string;
   name: string;
@@ -37,6 +38,8 @@ export type Task = {
   created_at: string;
   updated_at: string;
   my_days: string[];
+  my_day_removals?: string[];
+  my_day_positions?: Record<string, number>;
 };
 export type Event = {
   id: string;

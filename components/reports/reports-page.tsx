@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Download, FileBarChart, Loader2, RotateCcw } from "lucide-react";
 import { useWorkspace } from "@/lib/store";
 import { localDay, statuses } from "@/lib/types";
+import { myDayState } from "@/lib/my-day";
 import { reportSchema, reportTypes, type ReportFilters, type ReportResult } from "@/lib/reports";
 import { WorkspaceSidebar } from "@/components/workspace/sidebar";
 import { WorkspaceTopbar } from "@/components/workspace/topbar";
@@ -76,7 +77,7 @@ export function ReportsPage() {
   }
   return (
     <div className="shell">
-      <WorkspaceSidebar s={s} section="reports" today={s.data.tasks.filter((t) => t.my_days.includes(filters.today))} setModal={setModal} />
+      <WorkspaceSidebar s={s} section="reports" today={s.data.tasks.filter((t) => myDayState(t, filters.today))} setModal={setModal} />
       <main>
         <WorkspaceTopbar s={s} section="reports" />
         <div className="page reports-page">

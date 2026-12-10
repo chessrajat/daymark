@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useWorkspace } from "@/lib/store";
 import { localDay } from "@/lib/types";
+import { myDayState } from "@/lib/my-day";
 import { WorkspaceSidebar } from "@/components/workspace/sidebar";
 import { CreateModal } from "@/components/workspace/create-modal";
 import { LogoutButton } from "@/components/logout-button";
@@ -58,7 +59,7 @@ export function NotesPage() {
       <WorkspaceSidebar
         s={s}
         section="notes"
-        today={s.data.tasks.filter((t) => t.my_days.includes(day))}
+        today={s.data.tasks.filter((t) => myDayState(t, day))}
         setModal={setModal}
       />
       <main>

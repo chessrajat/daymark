@@ -2,6 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
 import { assignedDays, statuses, type Event, type Task } from "@/lib/types";
+import { myDayState } from "@/lib/my-day";
 import { isOverdue } from "@/lib/target-date";
 import { Folder, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -157,12 +158,12 @@ export function TaskDetail({ task: t, day }: { task: Task; day: string }) {
                 action: "day",
                 id: t.id,
                 day,
-                included: !t.my_days.includes(day),
+                included: !myDayState(t, day),
               })
             }
           >
             <Sun size={14} />
-            {t.my_days.includes(day) ? "Remove from My Day" : "Add to My Day"}
+            {myDayState(t, day) ? "Remove from My Day" : "Add to My Day"}
           </Button>
         </div>
         {t.status === "Dependent" && (

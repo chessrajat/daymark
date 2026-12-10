@@ -64,7 +64,25 @@ try {
   assert.equal(invalid.status, 400);
   const missing = await request("/api/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "reorder_module", id: "00000000-0000-4000-8000-000000000000", direction: "up" }) });
   assert.equal(missing.status, 404);
-  console.log("PASS: saved project/module ordering, end placement for new items, module boundaries, scope isolation, invalid and missing items.");
+  const priorDay = "2026-12-09", day = "2026-12-10";
+  const carry = await command({ action: "task", project_id: a, title: "Carry forward", day: priorDay });
+  const planned = await command({ action: "task", project_id: a, title: "Planned today", day });
+  const place = { action: "place_my_day_task", day, id: carry, target_id: planned, placement: "before" };
+  await command(place);
+  const getTask = async (id) => (await workspace()).tasks.find((task) => task.id === id);
+  const carried = await getTask(carry);
+  assert.deepEqual(carried.my_days, [priorDay], "reordering must not mark a carryover as newly planned");
+  assert.ok(carried.my_day_positions[day] < (await getTask(planned)).my_day_positions[day]);
+  await command({ action: "set_priority", id: carry, priority: "High" });
+  await command({ action: "set_target_date", id: carry, target_date: "2099-01-01" });
+  const updated = await getTask(carry);
+  assert.equal(updated.priority, "High");
+  assert.equal(updated.target_date, "2099-01-01");
+  await command({ action: "day", id: carry, day, included: false });
+  assert.deepEqual((await getTask(carry)).my_day_removals, [day]);
+  const removed = await request("/api/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(place) });
+  assert.equal(removed.status, 400);
+  console.log("PASS: project and module ordering, My Day carryover ordering and removal, inline priority and target date updates.");
 } finally {
   for (const id of projects) await command({ action: "delete_project", id, confirmation: names.get(id) });
 }
