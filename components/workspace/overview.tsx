@@ -1,134 +1,78 @@
-"use client";
 import { Button } from "@/components/ui/button";
-import { type Task } from "@/lib/types";
-import {
-  ArrowUpRight,
-  CheckCheck,
-  Folder,
-  ListTodo,
-  Plus,
-  Sun,
-} from "lucide-react";
+import type { Project, Task } from "@/lib/types";
+import { ArrowRight, ChevronRight, Folder, Plus, Sun } from "lucide-react";
 import Link from "next/link";
-const closed = (t: Task) => ["Completed", "Dropped"].includes(t.status);
+import { OverviewQuote } from "./overview-quote";
 
-import type { State } from "@/lib/store";
-export function Overview({
-  s,
-  active,
-  today,
-  setModal,
-}: {
-  s: State;
-  active: Task[];
-  today: Task[];
-  setModal: (value: string | null) => void;
-}) {
+const dateLabel = new Intl.DateTimeFormat("en", {
+  weekday: "long",
+  month: "long",
+  day: "numeric",
+});
+
+function ProjectLinks({ projects }: { projects: Project[] }) {
   return (
-    <>
-      <div className="stats">
-        {[
-          [
-            active.length,
-            "Open tasks",
-            "A little progress, every day",
-            ListTodo,
-          ],
-          [
-            today.filter((t) => !closed(t)).length,
-            "On your agenda",
-            "Your focus for today",
-            Sun,
-          ],
-          [s.data.projects.length, "Projects", "Ideas moving forward", Folder],
-          [
-            s.data.tasks.filter((t) => t.status === "Completed").length,
-            "Completed",
-            "Take a moment to celebrate",
-            CheckCheck,
-          ],
-        ].map(([n, label, sub, Icon]) => {
-          const I = Icon as typeof Sun;
-          return (
-            <div className="stat" key={label as string}>
-              <div className="stat-top">
-                {label as string}
-                <I size={18} />
-              </div>
-              <strong>{n as number}</strong>
-              <small>{sub as string}</small>
-            </div>
-          );
-        })}
-      </div>
-      <div className="focus-banner">
-        <div className="sun-circle">
-          <Sun size={29} />
-        </div>
-        <div>
-          <h2>A good day starts with a little intention.</h2>
-          <p>
-            Choose a few tasks for My Day and give your attention a place to
-            land.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link href="/my-day">
-            Plan my day <ArrowUpRight size={16} />
+    <ul className="welcome-project-list">
+      {projects.map((project) => (
+        <li key={project.id}>
+          <Link href={`/projects/${project.id}`}>
+            <Folder size={17} aria-hidden="true" />
+            <span>{project.name}</span>
+            <ChevronRight size={16} aria-hidden="true" />
           </Link>
-        </Button>
-      </div>
-      <div className="section-heading">
-        <h2>
-          Your projects <span>{s.data.projects.length}</span>
-        </h2>
-        <Button variant="ghost" size="sm" onClick={() => setModal("project")}>
-          <Plus size={15} />
-          New project
-        </Button>
-      </div>
-      <div className="project-grid">
-        {s.data.projects.map((p, i) => {
-          const pt = s.data.tasks.filter((t) => t.project_id === p.id);
-          const done = pt.filter((t) => t.status === "Completed").length;
-          return (
-            <Link
-              className="project-card"
-              href={`/projects/${p.id}`}
-              key={p.id}
-            >
-              <div className={`folder-icon folder-${i % 4}`}>
-                <Folder size={22} />
-              </div>
-              <ArrowUpRight className="project-arrow" size={18} />
-              <h3>{p.name}</h3>
-              <p>{p.description || "A space for your next great idea."}</p>
-              <div className="progress">
-                <span
-                  style={{
-                    width: `${pt.length ? (done / pt.length) * 100 : 0}%`,
-                  }}
-                />
-              </div>
-              <div className="project-meta">
-                <span>
-                  {done} of {pt.length} tasks completed
-                </span>
-                <span>
-                  {pt.length ? Math.round((done / pt.length) * 100) : 0}%
-                </span>
-              </div>
-            </Link>
-          );
-        })}
-        {!s.data.projects.length && (
-          <button className="create-card" onClick={() => setModal("project")}>
-            <Plus size={23} />
-            <h3>Your next chapter starts here</h3>
-            <p>Create a project to organize your tasks.</p>
-          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Overview({ projects, today, day, setModal }: {
+  projects: Project[];
+  today: Task[];
+  day: string;
+  setModal: (value: string) => void;
+}) {
+  const pending = today.filter((task) => task.status !== "Completed" && task.status !== "Dropped").length;
+  const hasProjects = projects.length > 0;
+
+  return (
+    <div className="welcome-overview">
+      <section className="welcome-hero" aria-labelledby="overview-welcome">
+        <OverviewQuote />
+        <div className="welcome-message">
+          {day && <time className="welcome-date" dateTime={day}>{dateLabel.format(new Date(day + "T00:00:00"))}</time>}
+          <h1 id="overview-welcome">Welcome back.</h1>
+          <p>
+            {pending === 1 ? "You have one task left in My Day."
+              : pending > 1 ? `You have ${pending} tasks left in My Day.`
+              : "Make room for what matters today."}
+          </p>
+          <div className="welcome-actions">
+            <Button asChild>
+              <Link href="/my-day"><Sun size={17} aria-hidden="true" /> Open My Day <ArrowRight size={16} aria-hidden="true" /></Link>
+            </Button>
+            {hasProjects && <Button variant="ghost" onClick={() => setModal("task")}>
+              <Plus size={17} aria-hidden="true" /> New task
+            </Button>}
+          </div>
+        </div>
+      </section>
+      <section className="welcome-projects" aria-labelledby="overview-projects">
+        <div className="welcome-project-heading">
+          <h2 id="overview-projects">Your projects</h2>
+          <Button size="sm" variant="outline" onClick={() => setModal("project")}>
+            <Plus size={15} aria-hidden="true" /> New project
+          </Button>
+        </div>
+        {hasProjects ? <ProjectLinks projects={projects.slice(0, 4)} /> :
+          <p className="welcome-project-empty">Create a project to give your tasks a place to live.</p>}
+        {projects.length > 4 && (
+          <details className="welcome-more-projects">
+            <summary>More projects</summary>
+            <ProjectLinks projects={projects.slice(4)} />
+          </details>
         )}
-      </div>
-    </>
+      </section>
+    </div>
   );
 }

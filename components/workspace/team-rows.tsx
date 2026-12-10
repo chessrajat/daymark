@@ -51,7 +51,7 @@ export function TeamRows({
             {!independent && (
               <Button asChild variant="outline" size="sm">
                 <Link
-                  href={"/tasks?team=" + team.id}
+                  href={"/teams?team=" + team.id}
                   onClick={() => setSearch("")}
                   aria-label={"View tasks for team " + team.name}
                 >

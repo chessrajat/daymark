@@ -1,6 +1,7 @@
 ﻿import assert from "node:assert/strict";
 const base = "http://localhost:3000";
 assert.equal((await fetch(base + "/api/notes")).status, 401);
+assert.equal((await fetch(base + "/notes/new", { redirect: "manual" })).status, 307);
 const login = await fetch(base + "/api/auth/login", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -39,8 +40,22 @@ async function save(
 }
 const ids = [];
 try {
+  const createPage = await request("/notes/new");
+  assert.equal(createPage.status, 200);
+  const createEditor = await createPage.text();
+  assert.match(createEditor, /Create note/);
+  assert.match(createEditor, /class="sidebar"/);
+  assert.match(createEditor, /aria-label="Breadcrumb"/);
   const id = await save({ question: true, files: ["a.txt", "b.pdf"] });
   ids.push(id);
+  const editPage = await request("/notes/" + id);
+  assert.equal(editPage.status, 200);
+  const editor = await editPage.text();
+  assert.match(editor, /Save changes/);
+  assert.match(editor, /class="sidebar"/);
+  assert.match(editor, /Sign out/);
+  assert.match(editor, /Remember this/);
+  assert.match(editor, /a\.txt/);
   let note = (await list()).find((n) => n.id === id);
   assert.equal(note.is_question, true);
   assert.equal(note.attachments.length, 2);
@@ -55,14 +70,14 @@ try {
   await save({
     id,
     title: "Edited note",
-    body: "Edited content",
+    body: "## Edited content\n\n- [x] Saved **formatting**",
     question: false,
     remove: [first.id, untouched.id],
     files: ["c.txt"],
   });
   note = (await list()).find((n) => n.id === id);
   assert.equal(note.title, "Edited note");
-  assert.equal(note.body, "Edited content");
+  assert.equal(note.body.replaceAll("\r\n", "\n"), "## Edited content\n\n- [x] Saved **formatting**");
   assert.equal(note.is_question, false);
   assert.equal(note.attachments.length, 2);
   assert.equal((await request("/api/attachments/" + first.id)).status, 404);
@@ -81,6 +96,7 @@ try {
   for (const a of attachments)
     assert.equal((await request("/api/attachments/" + a.id)).status, 404);
   await save({ id }, 404);
+  assert.equal((await request("/notes/" + id)).status, 404);
   assert.equal(
     (await request("/api/notes?id=" + id, { method: "DELETE" })).status,
     404,

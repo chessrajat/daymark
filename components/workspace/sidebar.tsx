@@ -8,7 +8,6 @@ import {
   FileBarChart,
   LayoutGrid,
   Leaf,
-  ListTodo,
   Plus,
   Sun,
   Users,
@@ -44,7 +43,6 @@ export function WorkspaceSidebar({
           {[
             ["overview", "/", "Overview", LayoutGrid],
             ["my-day", "/my-day", "My Day", Sun],
-            ["tasks", "/tasks", "All tasks", ListTodo],
             ["teams", "/teams", "People & teams", Users],
             ["notes", "/notes", "Notes", FileText],
             ["reports", "/reports", "Reports", FileBarChart],
@@ -98,8 +96,6 @@ export function WorkspaceSidebar({
           )}
         </nav>
         <div className="sidebar-bottom">
-          <div className="online-dot" />
-          Personal mode <span>Signed in securely</span>
           <span aria-label="App version">Version {APP_VERSION}</span>
         </div>
       </aside>

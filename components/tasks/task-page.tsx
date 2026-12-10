@@ -1,5 +1,5 @@
 "use client";
-import { LogoutButton } from "@/components/logout-button";
+import { WorkspaceActions } from "@/components/workspace/topbar";
 import { useWorkspace } from "@/lib/store";
 import { localDay } from "@/lib/types";
 import Link from "next/link";
@@ -21,14 +21,12 @@ export function TaskPage({ id }: { id: string }) {
     /^\/(tasks|projects|my-day|teams)(\/|\?|$)/.test(from) &&
     !from.includes("\\")
       ? from
-      : "/tasks";
+      : task ? `/projects/${task.project_id}` : "/";
   return (
     <main className="task-page">
       <header className="topbar">
         <Link href={back}>← Back to tasks</Link>
-        <div className="ml-auto">
-          <LogoutButton />
-        </div>
+        <WorkspaceActions />
       </header>
       <div className="task-page-content">
         {s.loading ? (
@@ -44,7 +42,7 @@ export function TaskPage({ id }: { id: string }) {
           <div className="empty">
             <h1>Task not found</h1>
             <p>This task may have been deleted.</p>
-            <Link href="/tasks">View all tasks</Link>
+            <Link href="/">Back to workspace</Link>
           </div>
         )}
       </div>

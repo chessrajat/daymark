@@ -34,7 +34,7 @@ export function PersonRow({
           <Button asChild variant="outline" size="sm">
             <Link
               onClick={() => setSearch("")}
-              href={"/tasks?member=" + m.id}
+              href={"/teams?member=" + m.id}
               aria-label={"View tasks for " + m.name}
             >
               View tasks
