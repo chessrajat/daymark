@@ -14,6 +14,7 @@ export function TaskUpdateForm({
   setError,
   refresh,
   refreshWorkspace,
+  onSaved,
 }: {
   taskId: string;
   targetDate: string | null;
@@ -24,6 +25,7 @@ export function TaskUpdateForm({
   setError: (v: string) => void;
   refresh: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
+  onSaved?: () => void;
 }) {
   const [statusDraft, setStatusDraft] = useState<Task["status"] | undefined>();
   const [reasonDraft, setReasonDraft] = useState<string | undefined>();
@@ -69,6 +71,7 @@ export function TaskUpdateForm({
           setReasonDraft(undefined);
           await refresh();
           await refreshWorkspace();
+          onSaved?.();
         } catch (err) {
           setFormError((err as Error).message);
         } finally {

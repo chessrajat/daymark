@@ -41,11 +41,11 @@ export function Overview({ projects, today, day, setModal }: {
         <OverviewQuote />
         <div className="welcome-message">
           {day && <time className="welcome-date" dateTime={day}>{dateLabel.format(new Date(day + "T00:00:00"))}</time>}
-          <h1 id="overview-welcome">Welcome back.</h1>
+          <h1 id="overview-welcome">Welcome back</h1>
           <p>
             {pending === 1 ? "You have one task left in My Day."
               : pending > 1 ? `You have ${pending} tasks left in My Day.`
-              : "Make room for what matters today."}
+              : "No pending tasks in My Day."}
           </p>
           <div className="welcome-actions">
             <Button asChild>
@@ -65,7 +65,7 @@ export function Overview({ projects, today, day, setModal }: {
           </Button>
         </div>
         {hasProjects ? <ProjectLinks projects={projects.slice(0, 4)} /> :
-          <p className="welcome-project-empty">Create a project to give your tasks a place to live.</p>}
+          <p className="welcome-project-empty">No projects yet.</p>}
         {projects.length > 4 && (
           <details className="welcome-more-projects">
             <summary>More projects</summary>

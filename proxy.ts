@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { COOKIE, tokenSession } from "@/lib/auth";
+const publicPwaPaths = new Set([
+  "/manifest.webmanifest", "/sw.js", "/pwa/offline.html",
+  "/pwa/icon-192.png", "/pwa/icon-512.png", "/pwa/icon-maskable.png", "/pwa/apple-touch-icon.png",
+]);
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
   if (
+    publicPwaPaths.has(path) ||
     path === "/login" ||
     path === "/api/auth/login" ||
     path === "/api/auth/logout"

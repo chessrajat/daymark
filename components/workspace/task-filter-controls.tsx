@@ -6,14 +6,18 @@ export function TaskFilterControls({
   s,
   params,
   setFilter,
+  showProject,
+  showAssignment,
 }: {
   s: State;
+  showProject: boolean;
+  showAssignment: boolean;
   params: ReturnType<typeof useSearchParams>;
   setFilter: (key: string, value: string) => void;
 }) {
   return (
     <div className="task-filters">
-      <label>
+      {showAssignment && <label>
         Assignment
         <select
           aria-label="Filter by assignment"
@@ -23,7 +27,8 @@ export function TaskFilterControls({
           <option value="">Any assignment</option>
           <option value="unassigned">Unassigned</option>
         </select>
-      </label>
+      </label>}
+      {showProject && <>
       <label>
         Project
         <select
@@ -61,6 +66,7 @@ export function TaskFilterControls({
             ))}
         </select>
       </label>
+      </>}
       <label>
         Priority
         <select

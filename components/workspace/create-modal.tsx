@@ -67,13 +67,11 @@ export function CreateModal({
       <DialogContent>
         <DialogTitle className="text-xl font-semibold">
           {kind === "plan"
-            ? "Make a little space for progress"
+            ? "Add to My Day"
             : `Create ${kind === "member" ? "a member" : `a ${kind}`}`}
         </DialogTitle>
-        <DialogDescription className="mt-2 mb-6 text-sm text-stone-500">
-          {kind === "plan"
-            ? `Choose tasks for ${day}. Your projects stay organized.`
-            : "Start with the essentials. You can take it from there."}
+        <DialogDescription className={kind === "plan" ? "mt-2 mb-4 text-sm text-stone-500" : "sr-only"}>
+          {kind === "plan" ? `Select the sun to add or remove a task for ${day}.` : `New ${kind} details`}
         </DialogDescription>
         {error && (
           <p role="alert" className="error">
@@ -90,7 +88,7 @@ export function CreateModal({
             {!s.data.tasks.length && <p>Create a project and a task first.</p>}
           </div>
         ) : (
-          <form onSubmit={submit} className="form-stack">
+          <form onSubmit={submit} className="form-stack mt-5">
             <label>
               {kind === "task" ? "Task title" : "Name"}
               <input

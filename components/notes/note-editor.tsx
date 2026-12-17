@@ -49,7 +49,8 @@ export function NoteEditor({ note }: { note: Note | null }) {
     }
     function guardWorkspaceLinks(event: MouseEvent) {
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      const link = event.target instanceof Element && event.target.closest(".sidebar a, .topbar a");
+      const link = event.target instanceof Element &&
+        event.target.closest(".sidebar a, .topbar a, .mobile-tabs a, .mobile-sheet a");
       if (link && (busy || !window.confirm("Leave without saving this note?"))) event.preventDefault();
     }
     window.addEventListener("beforeunload", warn);

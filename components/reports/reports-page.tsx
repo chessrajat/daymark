@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Download, FileBarChart, Loader2, RotateCcw } from "lucide-react";
+import { Download, FileBarChart, Loader2 } from "lucide-react";
 import { useWorkspace } from "@/lib/store";
 import { localDay, statuses } from "@/lib/types";
 import { myDayState } from "@/lib/my-day";
@@ -8,6 +8,7 @@ import { reportSchema, reportTypes, type ReportFilters, type ReportResult } from
 import { WorkspaceSidebar } from "@/components/workspace/sidebar";
 import { WorkspaceTopbar } from "@/components/workspace/topbar";
 import { CreateModal } from "@/components/workspace/create-modal";
+import { FilterPanel } from "@/components/ui/filter-panel";
 import { Button } from "@/components/ui/button";
 const defaults = () => reportSchema.parse({ today: localDay(), time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 
@@ -75,6 +76,14 @@ export function ReportsPage() {
     } catch (error) { setError((error as Error).message); }
     finally { setBusy(false); }
   }
+  const initial = defaults();
+  const active = (Object.keys(filters) as (keyof ReportFilters)[]).filter(key =>
+    !["today", "time_zone", "type"].includes(key) && filters[key] !== initial[key] &&
+    !(filters.type === "overdue" && key === "due")
+  );
+  function reset() {
+    setFilters({ ...initial, type: filters.type, due: filters.type === "overdue" ? "overdue" : "" });
+  }
   return (
     <div className="shell">
       <WorkspaceSidebar s={s} section="reports" today={s.data.tasks.filter((t) => myDayState(t, filters.today))} setModal={setModal} />
@@ -82,20 +91,18 @@ export function ReportsPage() {
         <WorkspaceTopbar section="reports" />
         <div className="page reports-page">
           <div className="page-heading">
-            <div><h1>Task reports</h1><p className="subtitle">Turn your task data into a clear, shareable PDF.</p></div>
+            <h1>Reports</h1>
             <Button onClick={download} disabled={busy || loading || !result}>
               {busy ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {busy ? "Generating PDF…" : "Download PDF"}
             </Button>
           </div>
-          <section className="report-panel" aria-labelledby="report-setup-heading">
-            <div className="section-heading"><h2 id="report-setup-heading">Build your report</h2>
-              <Button variant="ghost" size="sm" disabled={busy} onClick={() => setFilters(defaults())}><RotateCcw size={14} /> Reset filters</Button>
-            </div>
-            <fieldset disabled={busy} className="report-filters">
-              <legend className="sr-only">Report type and task filters</legend>
+          <fieldset className="report-strip" disabled={busy}>
+            <legend className="sr-only">Report options</legend>
               {select("type", "Report type", Object.entries(reportTypes).map(([key, report]) => [key, report.title]))}
               {select("status", "Status", [["not-completed", "Not completed"], ["all", "All statuses"], ...statuses.map((value): [string, string] => [value, value])])}
               {select("project", "Project", [["", "All projects"], ...s.data.projects.map((p): [string, string] => [p.id, p.name])])}
+              <FilterPanel count={active.length} reset={reset} disabled={busy}>
+                <fieldset className="report-filters">
               {select("module", "Module", [["", "All modules"], ["none", "No module"], ...s.data.modules.filter((m) => !filters.project || m.project_id === filters.project).map((m): [string, string] => [m.id, m.name])])}
               {select("member", "Assignee", [["", "All members"], ["none", "No member assigned"], ...s.data.members.map((m): [string, string] => [m.id, m.name])])}
               {select("team", "Team", [["", "All teams"], ["none", "No team"], ...s.data.teams.map((t): [string, string] => [t.id, t.name])])}
@@ -109,9 +116,9 @@ export function ReportsPage() {
               {select("sort", "Sort by", [["target", "Target date (earliest first)"], ["created", "Newest first"], ["title", "Task name"], ["status", "Status"], ["assignee", "Assignee"]])}
               <label className="report-search">Search tasks<input type="search" placeholder="Task title or description" value={filters.query} maxLength={200} onChange={(event) => update("query", event.target.value)} /></label>
               {["status", "workload"].includes(filters.type) && <label className="report-check"><input type="checkbox" checked={filters.details === "yes"} onChange={(event) => update("details", event.target.checked ? "yes" : "no")} /> Include task details in the PDF</label>}
-            </fieldset>
-            <p className="report-hint">{reportTypes[filters.type].description} {filters.type === "overdue" && "Completed and dropped tasks are excluded."}</p>
-          </section>
+                </fieldset>
+              </FilterPanel>
+          </fieldset>
           {(error || s.error) && <div role="alert" className="error">{error || s.error} <Button variant="ghost" size="sm" onClick={() => { setRetry((value) => value + 1); if (s.error) void s.refresh(); }}>Retry</Button></div>}
           {loading ? <div className="empty" role="status"><Loader2 className="animate-spin" /> Generating preview…</div> : result && <>
             <div className="report-metrics" aria-label="Report totals">
@@ -124,8 +131,8 @@ export function ReportsPage() {
               {result.summary.workload.map((item, index) => <tr key={index}><td>{item.name}<small>{item.team}</small></td><td>{item.total}</td><td>{item.open}</td><td>{item.verification}</td><td>{item.waiting}</td><td>{item.completed}</td><td>{item.overdue}</td></tr>)}
             </tbody></table></div></section>}
             <section className="report-panel">
-              <div className="section-heading"><h2>Task preview <span>{result.total}</span></h2><span className="report-hint">{result.rows.length < result.total ? `First ${result.rows.length} tasks shown; the PDF includes all ${result.total}.` : "The PDF includes all matching tasks."}</span></div>
-              {!result.total ? <div className="empty"><FileBarChart size={28} /><h3>No matching tasks</h3><p>Try broadening your filters.</p></div> : <div className="report-table-wrap"><table className="report-table"><thead><tr><th>Task</th><th>Project / module</th><th>Status</th><th>Assignee</th><th>Priority</th><th>Target date</th></tr></thead><tbody>
+              <div className="section-heading"><h2>Task preview <span>{result.total}</span></h2><span className="report-hint">{result.rows.length < result.total ? `First ${result.rows.length} tasks shown; the PDF includes all ${result.total}.` : null}</span></div>
+              {!result.total ? <div className="empty"><FileBarChart size={28} /><h3>No matching tasks</h3><p>Try broadening your filters.</p></div> : <div className="report-table-wrap"><table className="report-table report-preview"><thead><tr><th>Task</th><th>Project / module</th><th>Status</th><th>Assignee</th><th>Priority</th><th>Target date</th></tr></thead><tbody>
                 {result.rows.map((row) => <tr key={row.id}><td>{row.title}{row.dependency_reason && <details className="report-dependency"><summary>Dependency reason</summary><small>{row.dependency_reason}</small></details>}</td><td>{row.project_name}<small>{row.module_name}</small></td><td>{row.status}</td><td>{row.assignee_name}<small>{row.team_name}</small></td><td>{row.priority}</td><td className={row.overdue ? "report-overdue" : ""}>{row.target_date || "Not set"}{row.overdue && <small>Overdue</small>}</td></tr>)}
               </tbody></table></div>}
             </section>

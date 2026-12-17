@@ -1,8 +1,9 @@
 "use client";
 import { ReorderableList, ReorderableRow } from "./reorderable-row";
 import { Button } from "@/components/ui/button";
-import { Plus } from "lucide-react";
+import { ChevronDown, Plus } from "lucide-react";
 import Link from "next/link";
+import { useId, useState } from "react";
 import { ModuleOptions } from "./module-options";
 import { DeleteProject } from "./delete-project";
 
@@ -27,11 +28,18 @@ export function ModuleSidebar({
   const modules = s.data.modules.filter((m) => m.project_id === project.id);
   const projectTasks = s.data.tasks.filter((t) => t.project_id === project.id);
   const pendingTasks = projectTasks.filter(isPending);
+  const [mobileExpanded, setMobileExpanded] = useState(false);
+  const listId = useId();
   return (
     <aside className="module-sidebar" aria-label="Project modules">
       <div className="section-heading">
         <h2>Modules</h2>
         <div className="module-heading-actions">
+        <Button className="mobile-modules-toggle" variant="ghost" size="sm"
+          aria-expanded={mobileExpanded} aria-controls={listId}
+          onClick={() => setMobileExpanded((expanded) => !expanded)}>
+          {mobileExpanded ? "Hide" : "Browse"} <ChevronDown size={17} aria-hidden="true" />
+        </Button>
         <Button
           variant="ghost"
           size="icon"
@@ -43,6 +51,7 @@ export function ModuleSidebar({
         <DeleteProject id={project.id} />
         </div>
       </div>
+      <div id={listId} className="module-sidebar-list" data-mobile-expanded={mobileExpanded}>
       <Link
         className={"module-link " + (!moduleId ? "selected" : "")}
         href={"/projects/" + project.id}
@@ -83,6 +92,7 @@ export function ModuleSidebar({
           );
         })}
       </ReorderableList>
+      </div>
     </aside>
   );
 }
