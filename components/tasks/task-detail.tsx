@@ -4,10 +4,11 @@ import { useWorkspace } from "@/lib/store";
 import { assignedDays, statuses, type Event, type Task } from "@/lib/types";
 import { myDayState } from "@/lib/my-day";
 import { isOverdue } from "@/lib/target-date";
-import { Folder, Sun } from "lucide-react";
+import { Folder, MessageSquarePlus, Sun } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { TaskTimeline } from "./task-timeline";
 import { TaskUpdateForm } from "./task-update-form";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 const stamp = (s: string) =>
   new Date(s).toLocaleString(undefined, {
     dateStyle: "medium",
@@ -30,6 +31,15 @@ export function TaskDetail({ task: t, day }: { task: Task; day: string }) {
   const [loading, setLoading] = useState(true);
   const dockRef = useRef<HTMLDivElement>(null);
   const [dockHeight, setDockHeight] = useState(200);
+  const [compact, setCompact] = useState(false);
+  const [updateOpen, setUpdateOpen] = useState(false);
+  useEffect(() => {
+    const phone = window.matchMedia("(max-width: 760px)");
+    const update = () => setCompact(phone.matches);
+    update();
+    phone.addEventListener("change", update);
+    return () => phone.removeEventListener("change", update);
+  }, []);
   useEffect(() => {
     const dock = dockRef.current;
     if (!dock) return;
@@ -39,7 +49,7 @@ export function TaskDetail({ task: t, day }: { task: Task; day: string }) {
     const observer = new ResizeObserver(measure);
     observer.observe(dock);
     return () => observer.disconnect();
-  }, []);
+  }, [compact]);
   async function refresh() {
     const version = ++historyVersion.current;
     const r = await fetch(`/api/tasks/${t.id}?page=1`);
@@ -304,20 +314,32 @@ export function TaskDetail({ task: t, day }: { task: Task; day: string }) {
           loadingOlder={loadingOlder} olderError={olderError} loadOlder={loadOlder} />
       </aside>
     </div>
-    <div className="task-update-spacer" style={{ height: dockHeight + 24 }} aria-hidden="true" />
-    <div className="task-update-dock" ref={dockRef}>
-      <TaskUpdateForm
-        taskId={t.id}
-        targetDate={t.target_date}
-        status={t.status}
-        dependencyReason={t.dependency_reason}
-        busy={busy}
-        setBusy={setBusy}
-        setError={setError}
-        refresh={refresh}
-        refreshWorkspace={s.refresh}
-      />
-    </div>
+    {compact ? (
+      <>
+        <Button className="mobile-task-compose" onClick={() => setUpdateOpen(true)}>
+          <MessageSquarePlus size={18} aria-hidden="true" /> Post update
+        </Button>
+        <Dialog open={updateOpen} onOpenChange={(open) => { if (!busy) setUpdateOpen(open); }}>
+          <DialogContent>
+            <DialogTitle className="text-lg font-semibold">Post an update</DialogTitle>
+            <DialogDescription className="sr-only">Add an update to this task</DialogDescription>
+            <TaskUpdateForm taskId={t.id} targetDate={t.target_date} status={t.status}
+              dependencyReason={t.dependency_reason} busy={busy} setBusy={setBusy}
+              setError={setError} refresh={refresh} refreshWorkspace={s.refresh}
+              onSaved={() => setUpdateOpen(false)} />
+          </DialogContent>
+        </Dialog>
+      </>
+    ) : (
+      <>
+        <div className="task-update-spacer" style={{ height: dockHeight + 24 }} aria-hidden="true" />
+        <div className="task-update-dock" ref={dockRef}>
+          <TaskUpdateForm taskId={t.id} targetDate={t.target_date} status={t.status}
+            dependencyReason={t.dependency_reason} busy={busy} setBusy={setBusy}
+            setError={setError} refresh={refresh} refreshWorkspace={s.refresh} />
+        </div>
+      </>
+    )}
     </>
   );
 }

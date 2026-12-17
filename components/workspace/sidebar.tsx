@@ -91,7 +91,7 @@ export function WorkspaceSidebar({
           </ReorderableList>
           {!s.data.projects.length && (
             <p className="sidebar-hint">
-              A fresh start. Create your first project.
+              No projects yet
             </p>
           )}
         </nav>

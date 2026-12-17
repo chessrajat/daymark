@@ -1,3 +1,14 @@
 import type { NextConfig } from "next";
-const config: NextConfig = { output: "standalone", serverExternalPackages: ["pdfmake"], outputFileTracingIncludes: { "/api/reports": ["./node_modules/pdfmake/fonts/Roboto/*.ttf"] }, experimental: { proxyClientMaxBodySize: "26mb" } };
+const config: NextConfig = {
+  output: "standalone",
+  serverExternalPackages: ["pdfmake"],
+  outputFileTracingIncludes: { "/api/reports": ["./node_modules/pdfmake/fonts/Roboto/*.ttf"] },
+  experimental: { proxyClientMaxBodySize: "26mb" },
+  async headers() {
+    return [{
+      source: "/sw.js",
+      headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }],
+    }];
+  },
+};
 export default config;

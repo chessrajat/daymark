@@ -4,11 +4,12 @@ import { Overview } from "./workspace/overview";
 import { PeopleTable } from "./workspace/people-table";
 import { TaskFilterControls } from "./workspace/task-filter-controls";
 
+import { FilterPanel } from "./ui/filter-panel";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
 import { myDayState } from "@/lib/my-day";
 import { localDay, statuses } from "@/lib/types";
-import { Leaf, ListTodo, Loader2, Plus, Users } from "lucide-react";
+import { Search, ListTodo, Loader2, Plus, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -35,7 +36,7 @@ export function Workspace() {
     if (value) next.set(key, value);
     else next.delete(key);
     if (key === "project") next.delete("module");
-    router.push(`/teams?${next}`, { scroll: false });
+    router.replace(`${path}?${next}`, { scroll: false });
   }
   const projectId = section === "projects" ? path.split("/")[2] : undefined;
   const moduleId =
@@ -43,7 +44,7 @@ export function Workspace() {
       ? path.split("/")[4]
       : undefined;
   const [modal, setModal] = useState<string | null>(null);
-  const [status, setStatus] = useState("not-completed");
+  const [query, setQuery] = useState("");
   const [currentDay, setCurrentDay] = useState("");
   const [chosenDay, setChosenDay] = useState<string | null>(null);
   const day = chosenDay ?? currentDay;
@@ -75,15 +76,20 @@ export function Workspace() {
         : peopleTasks
           ? s.data.tasks.filter((t) => matchesFilters(t, scope, s.data.members))
           : s.data.tasks;
-  const selectedStatus = peopleTasks ? params.get("status") || "not-completed" : status;
+  const selectedStatus = params.get("status") || "not-completed";
+  const filterCount = ["assignment", "priority", "age", "project", "module", "status"].filter(key => params.get(key)).length;
+  function resetFilters() {
+    setQuery("");
+    router.replace(scope.size ? path + "?" + scope : path, { scroll: false });
+  }
   const tasks = base.filter(
     (t) =>
       (selectedStatus === "all" ||
         (selectedStatus === "not-completed" ? t.status !== "Completed" : t.status === selectedStatus)) &&
-      (!peopleTasks || matchesFilters(t, params, s.data.members)) &&
+      matchesFilters(t, params, s.data.members) &&
       `${t.title} ${t.description}`
         .toLowerCase()
-        .includes(s.search.toLowerCase()),
+        .includes(query.trim().toLowerCase()),
   );
   if (section === "my-day") {
     const unplaced = Number.MAX_SAFE_INTEGER;
@@ -111,21 +117,14 @@ export function Workspace() {
               <h1>
                 {peopleTasks ? (peopleLabel ? `Tasks for ${peopleLabel}` : "Assigned tasks") : project?.name ||
                   {
-                    "my-day": "Make room for what matters.",
-                    teams: "Good work is a team effort.",
+                    "my-day": "My Day",
+                    teams: "People & teams",
                   }[section] ||
                   "Projects"}
               </h1>
-              <p className="subtitle">
-                {project?.description ||
-                  {
-                    "my-day":
-                      "A focused plan for your day. One task at a time.",
-                    teams: "Keep track of who’s doing what, and for how long.",
-                  }[section]}
-              </p>
+              {project?.description && <p className="subtitle">{project.description}</p>}
             </div>
-            {peopleTasks ? <Button asChild variant="outline"><Link href="/teams">Back to People &amp; teams</Link></Button> : <Button
+            {peopleTasks ? <Button asChild variant="outline"><Link href="/teams">Back to teams</Link></Button> : <Button
               onClick={() =>
                 setModal(
                   section === "teams"
@@ -182,11 +181,7 @@ export function Workspace() {
                   {!s.data.teams.length && !s.data.members.length && (
                     <div className="empty">
                       <Users size={30} />
-                      <h3>Bring your people into the picture</h3>
-                      <p>
-                        Create a team, add members, then assign work from any
-                        task.
-                      </p>
+                      <h3>No teams yet</h3>
                       <Button onClick={() => setModal("team")}>
                         Create your first team
                       </Button>
@@ -207,12 +202,12 @@ export function Workspace() {
                     <div className="section-heading">
                       <h2>
                         {section === "my-day"
-                          ? "Your daily focus"
+                          ? "Tasks"
                           : module?.name ||
                               (moduleId === "unfiled"
-                                ? "Tasks without a module"
+                                ? "Unfiled"
                                 : "Tasks")}{" "}
-                        <span>{base.length}</span>
+                        <span>{tasks.length}</span>
                       </h2>
                       <div className="toolbar">
                         {section === "my-day" && (
@@ -221,7 +216,7 @@ export function Workspace() {
                               aria-label="Planning date"
                               type="date"
                               value={day}
-                              onChange={(e) => setChosenDay(e.target.value)}
+                              onChange={(e) => setChosenDay(e.target.value || null)}
                             />
                             <Button
                               variant="outline"
@@ -229,56 +224,29 @@ export function Workspace() {
                               onClick={() => setModal("plan")}
                             >
                               <Plus size={14} />
-                              Add existing task
+                              Add existing
                             </Button>
                           </>
                         )}
-                        <select
-                          aria-label="Filter by status"
-                          value={selectedStatus}
-                          onChange={(e) =>
-                            peopleTasks
-                              ? setFilter(
-                                  "status",
-                                  e.target.value === "not-completed"
-                                    ? ""
-                                    : e.target.value,
-                                )
-                              : setStatus(e.target.value)
-                          }
-                        >
-                          <option value="not-completed">Not completed</option>
-                          <option value="all">All statuses</option>
-                          {statuses.map((v) => (
-                            <option key={v}>{v}</option>
-                          ))}
-                        </select>
                       </div>
                     </div>
-                    {peopleTasks && (
-                      <>
-                        <TaskFilterControls
-                          s={s}
-                          params={params}
-                          setFilter={setFilter}
-                        />
-                        <div className="filter-summary">
-                          <span>
-                            Showing {tasks.length} of {base.length} tasks
-                          </span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => {
-                              s.setSearch("");
-                              router.push(`/teams?${scope}`, { scroll: false });
-                            }}
-                          >
-                            Clear filters
-                          </Button>
-                        </div>
-                      </>
-                    )}
+                    <div className="task-tools">
+                      <label className="task-search">
+                        <Search size={17} aria-hidden="true" />
+                        <input type="search" aria-label="Search tasks" placeholder="Search tasks"
+                          value={query} onChange={e => setQuery(e.target.value)} />
+                      </label>
+                      <select aria-label="Filter by status" value={selectedStatus}
+                        onChange={e => setFilter("status", e.target.value === "not-completed" ? "" : e.target.value)}>
+                        <option value="not-completed">Not completed</option>
+                        <option value="all">All statuses</option>
+                        {statuses.map(v => <option key={v}>{v}</option>)}
+                      </select>
+                      <FilterPanel count={filterCount} reset={resetFilters}>
+                        <TaskFilterControls s={s} params={params} setFilter={setFilter}
+                          showProject={!projectId} showAssignment={!peopleTasks} />
+                      </FilterPanel>
+                    </div>
                     <div className={section === "my-day" ? "task-table my-day-task-table" : "task-table"}>
                       <div className="task-row table-head">
                         <span>Task name</span>
@@ -305,18 +273,9 @@ export function Workspace() {
                           <h3>
                             {base.length
                               ? "No matching tasks"
-                              : section === "my-day"
-                                ? "A little breathing room."
-                                : "Ready for a fresh start?"}
+                              : "No tasks yet"}
                           </h3>
-                          <p>
-                            {base.length
-                              ? "Try another search or status."
-                              : section === "my-day"
-                                ? "Add tasks from your projects to shape your day."
-                                : "Create a task and turn an idea into your next step."}
-                          </p>
-                          <Button
+                          {base.length ? <Button variant="outline" onClick={resetFilters}>Clear filters</Button> : <Button
                             variant="outline"
                             onClick={() =>
                               setModal(
@@ -333,7 +292,7 @@ export function Workspace() {
                               : s.data.projects.length
                                 ? "Create a task"
                                 : "Create a project"}
-                          </Button>
+                          </Button>}
                         </div>
                       )}
                     </div>
@@ -342,10 +301,7 @@ export function Workspace() {
               )}
             </>
           )}
-          {section !== "overview" && <footer>
-            Less noise. More forward motion.
-            <Leaf size={13} />
-          </footer>}
+
         </div>
       </main>
       <CreateModal

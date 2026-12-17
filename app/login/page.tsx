@@ -4,7 +4,7 @@ import { LoginForm } from "./login-form";
 
 export default function Login() {
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="login-screen flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-2xl border border-stone-200 bg-white p-8 shadow-sm">
         <div className="brand mb-8">
           <span className="brand-mark">
@@ -12,8 +12,7 @@ export default function Login() {
           </span>
           daymark.
         </div>
-        <h1 className="text-2xl">Welcome back.</h1>
-        <p className="subtitle mb-6">Sign in to your personal workspace.</p>
+        <h1 className="mb-6 text-2xl font-semibold">Sign in</h1>
         <LoginForm />
         <p
           className="mt-6 text-center text-xs text-stone-400"

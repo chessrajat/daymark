@@ -57,9 +57,7 @@ export function NotesPage() {
           <span className="notes-icon notes-heading-icon"><Notebook aria-hidden="true" /></span>
           <div className="notes-heading-copy">
             <h1>Notes & questions</h1>
-            <p className="subtitle">
-              Keep ideas, references, and open questions together.
-            </p>
+
           </div>
           <Button className="notes-new" asChild><Link href="/notes/new"><Plus size={21} aria-hidden="true" /> New note</Link></Button>
         </div>
