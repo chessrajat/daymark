@@ -102,7 +102,6 @@ export function CreateModal({
                       ? "What needs to get done?"
                       : "Give it a name"
                 }
-                autoFocus
               />
             </label>
             {(kind === "task" || kind === "project") && (

@@ -3,7 +3,7 @@ import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "./db";
 export const COOKIE = "daymark_session";
-export const TTL = 7 * 24 * 60 * 60;
+export const TTL = 30 * 24 * 60 * 60;
 function config() {
   const {
     AUTH_USERNAME: username,

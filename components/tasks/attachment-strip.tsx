@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import * as D from "@radix-ui/react-dialog";
+import { trackDialogViewport } from "@/components/ui/dialog";
 import { Download, FileText, Play, X } from "lucide-react";
 import { previewType } from "@/lib/attachment-preview";
 type Attachment = { id: string; name: string; size?: number };
@@ -55,7 +56,7 @@ export function AttachmentStrip({
       >
         <D.Portal>
           <D.Overlay className="fixed inset-0 z-50 bg-black/60" />
-          <D.Content className="attachment-preview-dialog">
+          <D.Content className="attachment-preview-dialog" ref={trackDialogViewport}>
             <D.Title className="pr-10 text-base font-semibold break-all">
               {selected?.name}
             </D.Title>

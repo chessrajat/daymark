@@ -4,11 +4,42 @@ import { X } from "lucide-react";
 export const Dialog = D.Root;
 export const DialogTitle = D.Title;
 export const DialogDescription = D.Description;
+
+// The software keyboard can shrink the visual viewport without resizing fixed elements.
+export function trackDialogViewport(node: HTMLDivElement | null) {
+  const viewport = window.visualViewport;
+  if (!node || !viewport) return;
+  function sync() {
+    if (!node || !viewport) return;
+    const bottom = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    node.style.setProperty("--sheet-bottom", bottom + "px");
+    node.style.setProperty("--sheet-height", viewport.height + "px");
+    const field = document.activeElement;
+    if (field instanceof HTMLElement && node.contains(field) && field !== node) {
+      const bounds = field.getBoundingClientRect();
+      if (bounds.bottom > viewport.offsetTop + viewport.height || bounds.top < viewport.offsetTop)
+        field.scrollIntoView({ block: "nearest" });
+    }
+  }
+  sync();
+  viewport.addEventListener("resize", sync);
+  viewport.addEventListener("scroll", sync);
+  return () => {
+    viewport.removeEventListener("resize", sync);
+    viewport.removeEventListener("scroll", sync);
+  };
+}
+
 export function DialogContent({ children }: { children: React.ReactNode }) {
   return (
     <D.Portal>
       <D.Overlay className="fixed inset-0 z-40 bg-stone-950/35 backdrop-blur-sm" />
-      <D.Content className="app-dialog-content fixed left-1/2 top-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl bg-white p-7 shadow-2xl">
+      <D.Content ref={trackDialogViewport} className="app-dialog-content bg-white shadow-2xl"
+        onOpenAutoFocus={(event) => {
+          if (!window.matchMedia("(max-width: 760px)").matches) return;
+          event.preventDefault();
+          (event.target as HTMLElement).focus({ preventScroll: true });
+        }}>
         {children}
         <D.Close
           aria-label="Close dialog"

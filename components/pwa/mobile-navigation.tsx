@@ -7,7 +7,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef, useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
+import { trackDialogViewport } from "@/components/ui/dialog";
 import { LogoutButton } from "@/components/logout-button";
 import { CreateModal } from "@/components/workspace/create-modal";
 import { ReorderableList, ReorderableRow } from "@/components/workspace/reorderable-row";
@@ -27,6 +28,40 @@ const moreLinks = [
 ];
 const belongsTo = (path: string, href: string) => path === href || (href !== "/" && path.startsWith(href + "/"));
 
+function SheetGrip({ children, dismiss }: { children: React.ReactNode; dismiss: () => void }) {
+  const drag = useRef<{ id: number; y: number; time: number } | null>(null);
+  function finish(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (!start || event.pointerId !== start.id) return;
+    drag.current = null;
+    const sheet = event.currentTarget.parentElement!;
+    const distance = event.clientY - start.y;
+    const speed = distance / Math.max(1, event.timeStamp - start.time);
+    delete sheet.dataset.dragging;
+    if (event.type === "pointerup" &&
+      (distance >= Math.min(110, sheet.offsetHeight * .32) || (distance > 32 && speed > .65))) {
+      dismiss();
+    } else {
+      sheet.style.removeProperty("--drag-y");
+    }
+  }
+  return <div className="sheet-grip"
+    onPointerDown={event => {
+      if (!event.isPrimary || event.button !== 0 || (event.target as Element).closest("button")) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      drag.current = { id: event.pointerId, y: event.clientY, time: event.timeStamp };
+      event.currentTarget.parentElement!.dataset.dragging = "true";
+    }}
+    onPointerMove={event => {
+      const start = drag.current;
+      if (event.pointerId !== start?.id) return;
+      event.currentTarget.parentElement!.style.setProperty("--drag-y", Math.max(0, event.clientY - start.y) + "px");
+    }}
+    onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish}>
+    {children}
+  </div>;
+}
+
 export function MobileNavigation() {
   const path = usePathname() ?? "";
   const member = belongsTo(path, "/my-tasks");
@@ -37,10 +72,11 @@ export function MobileNavigation() {
   const refresh = useWorkspace((state) => state.refresh);
   const { installed, install } = useInstall();
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const [panel, setPanel] = useState<{ kind: "projects" | "more"; path: string } | null>(null);
+  const [panel, setPanel] = useState<{ kind: "projects" | "more"; path: string; closing?: boolean } | null>(null);
   const [installHelp, setInstallHelp] = useState(false);
   const [creating, setCreating] = useState(false);
-  const openPanel = panel?.path === path ? panel.kind : null;
+  const openPanel = panel?.path === path && !panel.closing ? panel.kind : null;
+  const dismiss = () => setPanel(current => current && { ...current, closing: true });
   if (!workspacePage && !member) return null;
 
   function open(kind: "projects" | "more", button: HTMLButtonElement) {
@@ -82,21 +118,23 @@ export function MobileNavigation() {
           <Ellipsis size={23} aria-hidden="true" /><span>{member ? "Account" : "More"}</span>
         </button>
       </nav>
-      <Dialog.Root open={!!openPanel} onOpenChange={(value) => { if (!value) setPanel(null); }}>
+      <Dialog.Root open={!!openPanel} onOpenChange={(value) => { if (!value) dismiss(); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="mobile-sheet-overlay" />
-          <Dialog.Content className="mobile-sheet" onCloseAutoFocus={(event) => {
+          <Dialog.Content ref={trackDialogViewport} className="mobile-sheet" onCloseAutoFocus={(event) => {
             event.preventDefault();
-            trigger.current?.focus();
+            if (!creating) trigger.current?.focus({ preventScroll: true });
           }}>
+            <SheetGrip dismiss={dismiss}>
             <div className="mobile-sheet-heading">
-              <Dialog.Title>{openPanel === "projects" ? "Projects" : member ? "Account" : "More"}</Dialog.Title>
+              <Dialog.Title>{panel?.kind === "projects" ? "Projects" : member ? "Account" : "More"}</Dialog.Title>
               <Dialog.Description className="sr-only">Workspace navigation and actions</Dialog.Description>
               <Dialog.Close aria-label="Close menu"><X size={21} aria-hidden="true" /></Dialog.Close>
             </div>
-            {openPanel === "projects" ? (
+            </SheetGrip>
+            {panel?.kind === "projects" ? (
               <div className="mobile-sheet-list">
-                <button type="button" onClick={() => { setPanel(null); setCreating(true); }}>
+                <button type="button" className="sheet-add" onClick={() => { dismiss(); setCreating(true); }}>
                   <Plus size={19} aria-hidden="true" /> <span>New project</span>
                 </button>
                 {loading && <p role="status">Loading projects…</p>}
@@ -106,7 +144,8 @@ export function MobileNavigation() {
                   {projects.map((project, index) => (
                     <ReorderableRow key={project.id} id={project.id} name={project.name}
                       first={index === 0} last={index === projects.length - 1}>
-                      <Link href={`/projects/${project.id}`} onNavigate={() => setPanel(null)}>
+                      <Link href={`/projects/${project.id}`} onNavigate={dismiss}
+                        aria-current={belongsTo(path, `/projects/${project.id}`) ? "page" : undefined}>
                         <Folder size={19} aria-hidden="true" /><span>{project.name}</span><ChevronRight size={17} aria-hidden="true" />
                       </Link>
                     </ReorderableRow>
@@ -116,7 +155,7 @@ export function MobileNavigation() {
             ) : (
               <div className="mobile-sheet-list">
                 {!member && moreLinks.map(({ label, href, Icon }) => (
-                  <Link key={href} href={href} onNavigate={() => setPanel(null)}>
+                  <Link key={href} href={href} onNavigate={dismiss}>
                     <Icon size={19} aria-hidden="true" /><span>{label}</span><ChevronRight size={17} aria-hidden="true" />
                   </Link>
                 ))}
