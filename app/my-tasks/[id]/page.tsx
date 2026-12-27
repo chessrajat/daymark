@@ -1,10 +1,9 @@
 import { currentSession } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { MemberTaskDetail } from "@/components/member/member-task-detail";
 
-export default async function MyTaskDetailPage() {
+export default async function MyTaskDetailPage({params}:{params:Promise<{id:string}>}) {
   const session = await currentSession();
   if (!session) redirect("/login");
   if (session.role !== "member") redirect("/");
-  return <MemberTaskDetail />;
+  redirect("/my-tasks?task=" + encodeURIComponent((await params).id));
 }

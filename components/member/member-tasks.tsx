@@ -1,12 +1,18 @@
 "use client";
+import { onDayRefresh } from "@/lib/day-refresh";
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { TaskSheet } from "../tasks/task-sheet";
+import { MemberTaskDetail } from "./member-task-detail";
 import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { FilterPanel } from "@/components/ui/filter-panel";
-import { statuses } from "@/lib/types";
+import { statuses, type Task as WorkspaceTask } from "@/lib/types";
 
-type Task = { id:string;title:string;description:string;status:string;priority:string;target_date:string|null;created_at:string;updated_at:string };
+type Task = Pick<WorkspaceTask,"series_id" | "occurrence_outcome"> & { id:string;title:string;description:string;status:WorkspaceTask["status"];priority:string;target_date:string|null;created_at:string;updated_at:string };
 export function MemberTasks({ name }: { name:string }) {
+  const id = useSearchParams().get("task");
+  const router = useRouter();
   const [tasks,setTasks] = useState<Task[]>([]);
   const [error,setError] = useState("");
   const [loading,setLoading] = useState(true);
@@ -14,10 +20,24 @@ export function MemberTasks({ name }: { name:string }) {
   const [dateField,setDateField] = useState("target_date");
   const [from,setFrom] = useState("");
   const [to,setTo] = useState("");
-  useEffect(() => { fetch("/api/member/tasks").then(async r => {
-    const data = await r.json(); if (!r.ok) throw Error(data.error);
-    setTasks(data.tasks);
-  }).catch(e=>setError(e.message)).finally(()=>setLoading(false)); }, []);
+  useEffect(() => {
+    let request: AbortController | undefined;
+    const unsubscribe = onDayRefresh(async () => {
+      request?.abort();
+      const { signal } = request = new AbortController();
+      try {
+        const r = await fetch("/api/member/tasks", { signal });
+        const data = await r.json();
+        if (!r.ok) throw Error(data.error);
+        if (!signal.aborted) { setTasks(data.tasks); setError(""); }
+      } catch (e) {
+        if (!signal.aborted) setError((e as Error).message);
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    });
+    return () => { unsubscribe(); request?.abort(); };
+  }, [id]);
   const shown = tasks.filter((t) => {
     if (status === "open" && ["Completed","Dropped"].includes(t.status)) return false;
     if (status !== "all" && status !== "open" && t.status !== status) return false;
@@ -38,6 +58,9 @@ export function MemberTasks({ name }: { name:string }) {
       </FilterPanel>
     </div>
     {error && <p className="error" role="alert">{error}</p>}
-    {loading ? <p>Loading tasks…</p> : shown.length ? <div className="space-y-3">{shown.map(t=><Link href={`/my-tasks/${t.id}`} key={t.id} className="block rounded-2xl border border-stone-200 bg-white p-5 shadow-sm hover:border-emerald-600"><div className="flex justify-between gap-3"><strong>{t.title}</strong><span className="text-sm text-stone-600">{t.status}</span></div><p className="mt-1 line-clamp-2 text-sm text-stone-500">{t.description}</p><p className="mt-2 text-xs text-stone-500">{t.target_date ? `Target: ${t.target_date}` : "No target date"}</p></Link>)}</div> : <p className="rounded-2xl border border-stone-200 bg-white p-6 text-stone-500">No tasks match these filters.</p>}
+    {loading ? <p>Loading tasks…</p> : shown.length ? <div className="space-y-3">{shown.map(t=><Link scroll={false} href={`/my-tasks?task=${t.id}`} key={t.id} className="block rounded-2xl border border-stone-200 bg-white p-5 shadow-sm hover:border-emerald-600"><div className="flex justify-between gap-3"><strong>{t.title}</strong><span className="text-sm text-stone-600">{t.occurrence_outcome || t.status}</span></div><p className="mt-1 line-clamp-2 text-sm text-stone-500">{t.description}</p><p className="mt-2 text-xs text-stone-500">{t.series_id && "Recurring · "}{t.target_date ? `Target: ${t.target_date}` : "No target date"}</p></Link>)}</div> : <p className="rounded-2xl border border-stone-200 bg-white p-6 text-stone-500">No tasks match these filters.</p>}
+    {id && <TaskSheet close={()=>router.replace("/my-tasks",{scroll:false})}>
+      <MemberTaskDetail tasks={tasks} key={id} id={id}/>
+    </TaskSheet>}
   </main>;
 }

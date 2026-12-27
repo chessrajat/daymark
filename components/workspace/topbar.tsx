@@ -4,6 +4,8 @@ import { LogoutButton } from "@/components/logout-button";
 import { Button } from "@/components/ui/button";
 import type { Project } from "@/lib/types";
 import { ChevronRight, Download, Leaf, Settings } from "lucide-react";
+import { Suspense } from "react";
+import { WorkspaceSearch } from "./workspace-search";
 import Link from "next/link";
 
 const sectionLabels: Record<string, string> = {
@@ -20,6 +22,7 @@ export function WorkspaceActions({ inSettings = false }: { inSettings?: boolean 
   return (
     <div className="topbar-actions workspace-actions">
       {install && !installed && <Button variant="ghost" size="sm" onClick={() => void install().catch(() => {})}><Download size={15} /> Install Daymark</Button>}
+      <Suspense fallback={null}><WorkspaceSearch /></Suspense>
       <Button variant="ghost" size="icon" asChild>
         <Link href="/settings" aria-label="Settings" title="Settings" aria-current={inSettings ? "page" : undefined}>
           <Settings size={18} aria-hidden="true" />

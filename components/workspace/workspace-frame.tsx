@@ -8,7 +8,7 @@ import { myDayState } from "@/lib/my-day";
 import { useWorkspace } from "@/lib/store";
 import { localDay } from "@/lib/types";
 
-export function NotesShell({ children }: { children: ReactNode }) {
+export function WorkspaceFrame({ children, section }: { children: ReactNode; section: "notes" | "settings" }) {
   const workspace = useWorkspace((state) => state);
   const refreshWorkspace = workspace.refresh;
   const [modal, setModal] = useState<string | null>(null);
@@ -23,12 +23,12 @@ export function NotesShell({ children }: { children: ReactNode }) {
     <div className="shell">
       <WorkspaceSidebar
         s={workspace}
-        section="notes"
+        section={section}
         today={workspace.data.tasks.filter((task) => myDayState(task, day))}
         setModal={setModal}
       />
-      <main className="notes-screen">
-        <WorkspaceTopbar section="notes" />
+      <main className={section === "notes" ? "notes-screen" : "settings-screen"}>
+        <WorkspaceTopbar section={section} />
         {children}
       </main>
       <CreateModal kind={modal} close={() => setModal(null)} day={day} />

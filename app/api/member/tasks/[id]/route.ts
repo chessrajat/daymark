@@ -1,3 +1,5 @@
+import { performWorkflow } from "@/lib/save-workflow";
+import { workflowSchema } from "@/lib/validation";
 import { memberGuard } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { statusChange, statusUpdateSchema } from "@/lib/task-status";
@@ -10,8 +12,11 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return Response.json({ error: "Invalid task." }, { status: 400 });
   const p = await db();
-  const task = (await p.query(`SELECT id,title,description,status,priority,
-    to_char(target_date,'YYYY-MM-DD') AS target_date,dependency_reason,created_at,updated_at
+  const task = (await p.query(`SELECT id,series_id,occurrence_day::text,occurrence_outcome,title,description,status,priority,
+    to_char(target_date,'YYYY-MM-DD') AS target_date,dependency_reason,created_at,updated_at,
+    (SELECT json_agg(json_build_object('id',v.id,'title',v.title,'status',v.status,'blocks',d.prerequisite_id=$1))
+      FROM task_dependencies d JOIN tasks v ON v.id=CASE WHEN d.task_id=$1 THEN d.prerequisite_id ELSE d.task_id END
+      WHERE (d.task_id=$1 OR d.prerequisite_id=$1) AND v.member_id=$2) AS related
     FROM tasks WHERE id=$1 AND member_id=$2`, [id, auth.session!.id])).rows[0];
   if (!task) return Response.json({ error: "Task not found." }, { status: 404 });
   const before = new URL(req.url).searchParams.get("before");
@@ -20,7 +25,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const events = (await p.query(`SELECT e.*, a.name AS attachment_name,
     COALESCE((SELECT json_agg(json_build_object('id',f.id,'name',f.name,'size',octet_length(f.content)) ORDER BY f.created_at,f.id)
       FROM event_attachments ea JOIN attachments f ON f.id=ea.attachment_id WHERE ea.event_id=e.id),'[]'::json) AS attachments
-    FROM events e LEFT JOIN attachments a ON a.id=e.attachment_id WHERE e.task_id=$1
+    FROM events e LEFT JOIN attachments a ON a.id=e.attachment_id WHERE e.task_id=$1 AND e.kind <> 'dependency'
     ${before ? "AND (e.created_at,e.id) < (SELECT created_at,id FROM events WHERE id=$2 AND task_id=$1)" : ""}
     ORDER BY e.created_at DESC,e.id DESC LIMIT 26`, before ? [id,before] : [id])).rows;
   const page = events.slice(0,25).reverse();
@@ -32,7 +37,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) return Response.json({ error: "Invalid task." }, { status: 400 });
   if (Number(req.headers.get("content-length")) > 12000) return Response.json({ error: "Update is too large." }, { status: 413 });
-  const parsed = updateSchema.safeParse(await req.json().catch(() => null));
+  const body = await req.json().catch(() => null);
+  if (body?.action === "workflow") {
+    const flow = workflowSchema.safeParse({ ...body, id });
+    if (!flow.success) return Response.json({ error: flow.error.issues[0].message }, { status: 400 });
+    return performWorkflow(flow.data, auth.session!.id);
+  }
+  const parsed = updateSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
   const c = await (await db()).connect();
   try {

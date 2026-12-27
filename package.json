@@ -6,6 +6,7 @@
     "node": ">=24.22.1 <25"
   },
   "scripts": {
+    "version:bump": "node scripts/bump-version.mjs",
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",

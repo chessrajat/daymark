@@ -1,3 +1,6 @@
+import { startSeries, changeSchedule, syncRecurring } from "@/lib/series";
+import { dayInZone, shiftDate } from "@/lib/recurrence";
+import { performWorkflow } from "@/lib/save-workflow";
 import { statusChange } from "@/lib/task-status";
 import { authGuard } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -10,12 +13,14 @@ export async function GET(req: Request) {
   if (denied) return denied;
   try {
     const p = await db();
-    const [projects, teams, members, tasks, modules] = await Promise.all([
+    await syncRecurring(p);
+    const [projects, teams, members, tasks, modules, series] = await Promise.all([
       p.query("SELECT * FROM projects ORDER BY position, created_at, id"),
       p.query("SELECT * FROM teams ORDER BY name"),
       p.query("SELECT m.*, a.username AS account_username FROM members m LEFT JOIN member_accounts a ON a.member_id=m.id ORDER BY m.name"),
       p.query(
-        `SELECT t.*, to_char(t.target_date, 'YYYY-MM-DD') AS target_date,
+        `SELECT t.*, t.occurrence_day::text, ARRAY(SELECT prerequisite_id FROM task_dependencies WHERE task_id=t.id) AS depends_on,
+                to_char(t.target_date, 'YYYY-MM-DD') AS target_date,
                 plan.my_days, plan.my_day_positions, plan.my_day_removals
          FROM tasks t CROSS JOIN LATERAL (
            SELECT COALESCE(json_agg(to_char(day, 'YYYY-MM-DD') ORDER BY day)
@@ -28,8 +33,10 @@ export async function GET(req: Request) {
          ) plan ORDER BY t.created_at DESC, t.id`,
       ),
       p.query("SELECT * FROM modules ORDER BY position, created_at, id"),
+      p.query("SELECT id,project_id,title,rule,zone,next_day::text,paused,stopped FROM task_series ORDER BY title"),
     ]);
     return Response.json({
+      series: series.rows,
       projects: projects.rows,
       modules: modules.rows,
       teams: teams.rows,
@@ -63,6 +70,7 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   const d = parsed.data;
+  if (d.action === "workflow") return performWorkflow(d);
   const p = await db();
   const c = await p.connect();
   try {
@@ -71,7 +79,13 @@ export async function POST(req: Request) {
     let id: string | undefined;
     let message = "";
     let kind: string = d.action;
-    if (d.action === "place_my_day_task") {
+    if (d.action === "series" || d.action === "reschedule") {
+      id = d.id;
+      if (!await changeSchedule(c, id, d.action === "series" ? d.operation : d.rule)) {
+        await c.query("ROLLBACK");
+        return Response.json({error:"This schedule is no longer active."},{status:409});
+      }
+    } else if (d.action === "place_my_day_task") {
       id = d.id;
       const { rows } = await c.query<{ task_id: string }>(
         `SELECT t.id AS task_id FROM tasks t
@@ -81,7 +95,7 @@ export async function POST(req: Request) {
            ORDER BY day DESC LIMIT 1
          ) latest ON latest.entry_kind='planned'
          LEFT JOIN my_days m ON m.task_id=t.id AND m.day=$1
-         WHERE latest.day=$1 OR t.status NOT IN ('Completed','Dropped')
+         WHERE latest.day=$1 OR (t.series_id IS NULL AND t.status NOT IN ('Completed','Dropped'))
          ORDER BY m.position NULLS LAST, t.created_at DESC, t.id`,
         [d.day],
       );
@@ -317,6 +331,17 @@ export async function POST(req: Request) {
       await c.query("DELETE FROM projects WHERE id=$1", [id]);
     } else if (d.action === "delete_task") {
       id = d.id;
+      if (d.future) {
+        const current = (await c.query("SELECT t.series_id,t.occurrence_day::text,s.zone FROM tasks t JOIN task_series s ON t.series_id=s.id WHERE t.id=$1", [id])).rows[0];
+        if (current?.series_id) {
+          if (current.occurrence_day < dayInZone(current.zone)) {
+            await c.query("ROLLBACK");
+            return Response.json({ error: "Choose a current occurrence to change future tasks." }, { status: 409 });
+          }
+          await changeSchedule(c, current.series_id, "stop");
+          await c.query("DELETE FROM tasks WHERE series_id=$1 AND occurrence_day>$2", [current.series_id,current.occurrence_day]);
+        }
+      }
       const deleted = await c.query("DELETE FROM tasks WHERE id=$1 RETURNING id", [id]);
       if (!deleted.rowCount) {
         await c.query("ROLLBACK");
@@ -361,7 +386,15 @@ export async function POST(req: Request) {
       message = moduleName
         ? "Task created in module: " + moduleName
         : "Task created";
-      if (d.day) {
+      if (d.repeat) {
+        const today = dayInZone(d.repeat.zone);
+        if (d.day && (d.day < shiftDate(today,-366) || d.day > shiftDate(today,3660))) {
+          await c.query("ROLLBACK");
+          return Response.json({error:"Choose a start date within the past year or next ten years."},{status:400});
+        }
+        const first = await startSeries(c,id!,d.repeat,d.day || today);
+        message += "\nRepeats from " + first;
+      } else if (d.day) {
         await c.query("INSERT INTO my_days(task_id,day) VALUES($1,$2)", [id, d.day]);
         message += `\nAdded to My Day · ${d.day}`;
       }
@@ -370,11 +403,47 @@ export async function POST(req: Request) {
     } else {
       id = d.id;
       const t = (
-        await c.query("SELECT *, to_char(target_date, 'YYYY-MM-DD') AS target_date FROM tasks WHERE id=$1 FOR UPDATE", [id])
+        await c.query("SELECT *, occurrence_day::text, to_char(target_date, 'YYYY-MM-DD') AS target_date FROM tasks WHERE id=$1 FOR UPDATE", [id])
       ).rows[0];
       if (!t) {
         await c.query("ROLLBACK");
         return Response.json({ error: "Task not found" }, { status: 404 });
+      }
+      if (d.action === "repeat") {
+        if (t.series_id) {
+          await c.query("ROLLBACK");
+          return Response.json({error:"This task already repeats."},{status:409});
+        }
+        await startSeries(c,id,d.repeat);
+        message = "Repeat schedule started";
+      }
+      if (d.action === "dependency") {
+        const pair = [id, d.prerequisite];
+        const other = (await c.query("SELECT title FROM tasks WHERE id=$1", [d.prerequisite])).rows[0];
+        if (!other) {
+          await c.query("ROLLBACK");
+          return Response.json({ error: "Related task no longer exists." }, { status: 404 });
+        }
+        // The workspace transaction lock serializes cycle checks and inserts.
+        if (d.linked) {
+          const cycle = await c.query(`WITH RECURSIVE upstream(id) AS (
+            SELECT $2::uuid UNION
+            SELECT prerequisite_id FROM task_dependencies JOIN upstream ON task_id=upstream.id
+          ) SELECT 1 FROM upstream WHERE id=$1`, pair);
+          if (cycle.rowCount) {
+            await c.query("ROLLBACK");
+            return Response.json({ error: "This link would create a circular dependency." }, { status: 409 });
+          }
+        }
+        const result = await c.query(d.linked
+          ? "INSERT INTO task_dependencies(task_id, prerequisite_id) VALUES($1,$2) ON CONFLICT DO NOTHING"
+          : "DELETE FROM task_dependencies WHERE task_id=$1 AND prerequisite_id=$2", pair);
+        if (result.rowCount) {
+          message = (d.linked ? "Depends on: " : "Removed dependency on: ") + other.title;
+          await c.query("INSERT INTO events(task_id,kind,message) VALUES($1,'dependency',$2)",
+            [d.prerequisite, (d.linked ? "Blocks: " : "No longer blocks: ") + t.title]);
+          await c.query("UPDATE tasks SET updated_at=now() WHERE id=$1", [d.prerequisite]);
+        }
       }
       if (d.action === "move_module" && t.module_id !== d.module_id) {
         const module = d.module_id
@@ -410,6 +479,17 @@ export async function POST(req: Request) {
           (module?.name || "No module");
       }
       if (d.action === "edit") {
+        if (d.future && t.series_id) {
+          const schedule = (await c.query("SELECT zone FROM task_series WHERE id=$1", [t.series_id])).rows[0];
+          if (t.occurrence_day < dayInZone(schedule.zone)) {
+            await c.query("ROLLBACK");
+            return Response.json({ error: "Choose a current occurrence to change future tasks." }, { status: 409 });
+          }
+          await c.query("UPDATE task_series SET title=$2,description=$3,priority=$4 WHERE id=$1",
+            [t.series_id,d.title,d.description,d.priority]);
+          await c.query("UPDATE tasks SET title=$2,description=$3,priority=$4 WHERE series_id=$1 AND occurrence_day>$5",
+            [t.series_id,d.title,d.description,d.priority,t.occurrence_day]);
+        }
         await c.query(
           "UPDATE tasks SET title=$2,description=$3,priority=$4 WHERE id=$1",
           [id, d.title, d.description, d.priority],
@@ -486,6 +566,10 @@ export async function POST(req: Request) {
         }
       }
       if (d.action === "day") {
+        if (t.series_id) {
+          await c.query("ROLLBACK");
+          return Response.json({error:"Use Skip or edit the repeat schedule."},{status:400});
+        }
         const result = await c.query(
           `INSERT INTO my_days(task_id,day,entry_kind) VALUES($1,$2,$3)
            ON CONFLICT (task_id,day) DO UPDATE SET entry_kind=EXCLUDED.entry_kind,

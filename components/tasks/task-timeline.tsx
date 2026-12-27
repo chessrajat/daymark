@@ -27,6 +27,23 @@ type TimelineItem = {
   showAttachments: boolean;
 };
 
+function actionTitle(changes: ActivityChange[]) {
+  const step = changes.find(change => change.kind === "status");
+  if (!step) return "Changes made";
+  switch (step.to) {
+    case "In progress":
+      if (step.from === "Under verification") return "Sent back to work";
+      return step.from === "To do" ? "Started work" : "Resumed work";
+    case "Under verification": return "Sent for verification";
+    case "Completed": return "Marked as done";
+    case "Blocked": return "Work blocked";
+    case "Dependent": return "Waiting on a dependency";
+    case "Dropped": return "Task dropped";
+    case "To do": return "Task reopened";
+    default: return "Changes made";
+  }
+}
+
 function timelineItems(events: Event[]): TimelineItem[] {
   return events.flatMap((event) => {
     const { note, changes } = parseTaskActivity(event);
@@ -37,7 +54,7 @@ function timelineItems(events: Event[]): TimelineItem[] {
       ...base,
       key: event.id,
       type: created ? "created" : isUpdate ? "update" : changes.length ? "changes" : "system",
-      title: created ? "Task created" : isUpdate ? "Update posted" : changes.length ? "Changes made" :
+      title: created ? "Task created" : isUpdate ? "Update posted" : changes.length ? actionTitle(changes) :
         event.kind === "day" ? "My Day updated" : event.kind === "assign" ? "Assignment updated" : "Task updated",
       note: created
         ? note.replace(/^Task created in module: /, "Created in module: ").replace(/^Task created\n?/, "")
@@ -47,7 +64,7 @@ function timelineItems(events: Event[]): TimelineItem[] {
     if (isUpdate && changes.length) {
       return [
         { ...item, changes: [] },
-        { ...base, key: `${event.id}-changes`, type: "changes" as const, title: "Changes made", note: "", showAttachments: false },
+        { ...base, key: `${event.id}-changes`, type: "changes" as const, title: actionTitle(changes), note: "", showAttachments: false },
       ];
     }
     return [item];

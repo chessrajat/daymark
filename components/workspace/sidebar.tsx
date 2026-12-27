@@ -51,6 +51,7 @@ export function WorkspaceSidebar({
             return (
               <Link
                 key={key as string}
+                aria-current={section === key ? "page" : undefined}
                 className={`nav-link ${section === key ? "active" : ""}`}
                 href={href as string}
               >
@@ -80,6 +81,7 @@ export function WorkspaceSidebar({
             <ReorderableRow key={p.id} id={p.id} name={p.name} kind="project"
               first={i === 0} last={i === s.data.projects.length - 1}>
             <Link
+              aria-current={projectId === p.id ? "page" : undefined}
               href={`/projects/${p.id}`}
               className={`nav-link ${projectId === p.id ? "active" : ""}`}
             >

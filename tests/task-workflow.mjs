@@ -23,6 +23,41 @@ try {
   const events = async () => (await (await request("/api/tasks/" + id)).json());
   assert.deepEqual((await current()).my_days, [day]);
   assert.deepEqual((await workspace()).tasks.find(t => t.id === other).my_days, []);
+  await command({action:"set_target_date",id,target_date:"2099-01-01"});
+  await command({action:"edit",id,title:"My Day task",description:"Updated",priority:"High"});
+  assert.equal((await current()).target_date,"2099-01-01");
+  await command({action:"set_target_date",id,target_date:null});
+  assert.equal((await current()).target_date,null);
+  assert.equal((await current()).priority,"High");
+  const step = async (from, step, extra = {}, expected = 200) => {
+    const response = await request("/api/workspace", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "workflow", id, from, step, ...extra }),
+    });
+    assert.equal(response.status, expected, await response.text());
+  };
+  await step("To do", "start");
+  await step("To do", "start", {}, 409);
+  await step("In progress", "block", { reason: "  " }, 400);
+  await step("In progress", "block", { reason: "Missing access" });
+  assert.equal((await current()).dependency_reason, "Missing access");
+  await step("Blocked", "resume");
+  await step("In progress", "wait", { prerequisite: other });
+  assert.equal((await current()).status, "Dependent");
+  assert.deepEqual((await current()).depends_on, [other]);
+  await step("To do", "start", { id: other });
+  await step("In progress", "wait", { id: other, prerequisite: id }, 409);
+  const unchanged = (await workspace()).tasks.find(t => t.id === other);
+  assert.equal(unchanged.status, "In progress");
+  assert.deepEqual(unchanged.depends_on, []);
+  await step("Dependent", "resume");
+  await step("In progress", "verify");
+  await step("Under verification", "return");
+  await step("In progress", "verify");
+  await step("Under verification", "finish");
+  assert.equal((await current()).status, "Completed");
+  await step("Completed", "reopen");
+  assert.equal((await current()).status, "To do");
   const post = async (status, reason, attachment = false) => {
     const form = new FormData();
     form.set("message", "Progress update");
