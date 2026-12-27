@@ -1,6 +1,8 @@
 import "./globals.css";
 import "./workspace.css";
 import "./mobile.css";
+import "./task-drawer.css";
+import "./workspace-theme.css";
 import type { Metadata, Viewport } from "next";
 import { InstallProvider } from "@/components/pwa/install-provider";
 import { MobileNavigation } from "@/components/pwa/mobile-navigation";
@@ -12,7 +14,7 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "Daymark", statusBarStyle: "default" },
   icons: { icon: "/pwa/icon-192.png", apple: "/pwa/apple-touch-icon.png" },
 };
-export const viewport: Viewport = { themeColor: "#fafbf9", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#f1f7f3", viewportFit: "cover" };
 export default function RootLayout({
   children,
 }: {

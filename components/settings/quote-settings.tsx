@@ -49,11 +49,11 @@ export function QuoteSettings() {
     <div className="page quote-settings">
       <div className="page-heading">
         <div>
-          <h1>Quotes</h1>
-          <p className="subtitle">Add square images to rotate on your Overview each hour.</p>
+          <h1>Settings</h1>
+          <p className="subtitle">Choose the images that rotate hourly on your home page.</p>
         </div>
         <Button disabled={loading} onClick={() => upload.current?.click()}>
-          <ImagePlus size={17} aria-hidden="true" /> Add quote image
+          <ImagePlus size={17} aria-hidden="true" /> Add image
         </Button>
         <input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" hidden
           onChange={(event) => {
@@ -70,6 +70,7 @@ export function QuoteSettings() {
           }} />
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      <h2 className="quote-heading">Quote images <span>{quotes.length}</span></h2>
       {loading ? <p role="status">Loading quote images…</p> : quotes.length ? (
         <ul className="quote-grid">
           {quotes.map((quote) => (

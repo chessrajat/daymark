@@ -1,6 +1,5 @@
 import { authenticated } from "@/lib/auth";
 import { redirect } from "next/navigation";
-import { TaskPage } from "@/components/tasks/task-page";
 export default async function Page({
   params,
 }: {
@@ -8,5 +7,5 @@ export default async function Page({
 }) {
   if (!(await authenticated())) redirect("/login");
   const { id } = await params;
-  return <TaskPage id={id} />;
+  redirect("/?task=" + encodeURIComponent(id));
 }

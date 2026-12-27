@@ -46,6 +46,18 @@ npm run build
 
 The default Compose database is internal to the Docker network. For host development, use a separate local PostgreSQL database or add a localhost-only database port mapping in a Compose override.
 
+### Update the app version
+
+Run one command from the project root. Each example starts from `1.1.0`.
+
+| Command | Release | New version |
+| --- | --- | --- |
+| `pnpm version:bump` | Patch (default) | `1.1.1` |
+| `pnpm version:bump minor` | Minor | `1.2.0` |
+| `pnpm version:bump major` | Major | `2.0.0` |
+
+The command updates `package.json` and `package-lock.json`. The sidebar and login page read the version from `package.json`.
+
 ## Integration verification
 
 With the app running and `DATABASE_URL` pointing to its database:

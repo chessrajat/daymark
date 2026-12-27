@@ -1,4 +1,5 @@
 "use client";
+import { LogOut } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button";
 export function LogoutButton() {
@@ -7,10 +8,12 @@ export function LogoutButton() {
   return (
     <div>
       <Button
-        variant="ghost"
+        variant="outline"
+        className="sign-out"
         size="sm"
         disabled={busy}
         onClick={async () => {
+          setError("");
           setBusy(true);
           try {
             const r = await fetch("/api/auth/logout", { method: "POST" });
@@ -22,7 +25,7 @@ export function LogoutButton() {
           }
         }}
       >
-        Sign out
+        <LogOut size={16} aria-hidden="true" /> {busy ? "Signing out…" : "Sign out"}
       </Button>
       {error && <span role="alert">{error}</span>}
     </div>

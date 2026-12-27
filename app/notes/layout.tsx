@@ -1,6 +1,6 @@
-import { NotesShell } from "@/components/notes/notes-shell";
+import { WorkspaceFrame } from "@/components/workspace/workspace-frame";
 import type { ReactNode } from "react";
 
 export default function NotesLayout({ children }: { children: ReactNode }) {
-  return <NotesShell>{children}</NotesShell>;
+  return <WorkspaceFrame section="notes">{children}</WorkspaceFrame>;
 }

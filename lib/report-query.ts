@@ -1,8 +1,10 @@
+import { syncRecurring } from "./series";
 import type { ReportFilters, ReportRow } from "./reports";
 import { db } from "./db";
 
 export async function loadReport(filters: ReportFilters) {
   const p = await db();
+  await syncRecurring(p);
   const values: string[] = [];
   const clauses: string[] = [];
   const bind = (value: string) => { values.push(value); return `$${values.length}`; };
@@ -14,7 +16,7 @@ export async function loadReport(filters: ReportFilters) {
   if (filters.member) clauses.push(filters.member === "none" ? "t.member_id IS NULL" : `t.member_id=${bind(filters.member)}::uuid`);
   if (filters.team) clauses.push(filters.team === "none" ? "t.team_id IS NULL AND m.team_id IS NULL" : `(t.team_id=${bind(filters.team)}::uuid OR m.team_id=$${values.length}::uuid)`);
   if (filters.assignment === "unassigned") clauses.push("t.member_id IS NULL AND t.team_id IS NULL");
-  if (filters.status === "not-completed") clauses.push("t.status <> 'Completed'");
+  if (filters.status === "not-completed") clauses.push("t.status <> 'Completed' AND t.occurrence_outcome IS NULL");
   else if (filters.status !== "all") clauses.push(`t.status=${bind(filters.status)}`);
   if (filters.priority) clauses.push(`t.priority=${bind(filters.priority)}`);
   if (filters.query) clauses.push(`strpos(lower(t.title || ' ' || t.description),lower(${bind(filters.query)})) > 0`);
@@ -27,7 +29,7 @@ export async function loadReport(filters: ReportFilters) {
   if (filters.my_day) clauses.push(`EXISTS(SELECT 1 FROM my_days d WHERE d.task_id=t.id AND d.day=${bind(filters.my_day)}::date AND d.entry_kind='planned')`);
   const sort = { target: "t.target_date ASC NULLS LAST", created: "t.created_at DESC", title: "lower(t.title)", status: "t.status", assignee: "assignee_name" }[filters.sort];
   const result = await p.query<ReportRow>(`
-    SELECT t.id,t.title,t.status,t.priority,to_char(t.target_date,'YYYY-MM-DD') AS target_date,t.dependency_reason,
+    SELECT t.id,concat(t.title, CASE WHEN t.series_id IS NOT NULL THEN ' · ' || t.occurrence_day::text END, CASE WHEN t.occurrence_outcome IS NOT NULL THEN ' · ' || t.occurrence_outcome END) AS title,t.status,t.priority,to_char(t.target_date,'YYYY-MM-DD') AS target_date,t.dependency_reason,
       p.name AS project_name,COALESCE(mo.name,'No module') AS module_name,
       COALESCE(m.name,team.name,'Unassigned') AS assignee_name,
       COALESCE(t.member_id::text,t.team_id::text,'unassigned') AS assignee_key,

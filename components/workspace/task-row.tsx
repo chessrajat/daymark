@@ -1,14 +1,15 @@
 "use client";
+import { WorkspaceWorkflow } from "../tasks/task-workflow";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useWorkspace } from "@/lib/store";
 import { myDayState } from "@/lib/my-day";
 import { isOverdue } from "@/lib/target-date";
-import { localDay, priorities, statuses, type Task } from "@/lib/types";
-import { CalendarDays, Check, Sun, Trash2 } from "lucide-react";
+import { localDay, priorities, type Task } from "@/lib/types";
+import { CalendarDays, Ellipsis, Sun, Trash2, UserRound, Repeat2, SkipForward } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 export function TaskRow({
   task: t,
@@ -26,10 +27,12 @@ export function TaskRow({
   const params = useSearchParams();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [dialog, setDialog] = useState<"dependency" | "delete" | null>(null);
-  const [reason, setReason] = useState("");
+  const [dialog, setDialog] = useState(false);
   const [descriptionOpen, setDescriptionOpen] = useState(false);
   const descriptionId = useId();
+  const actionsId = useId();
+  const swipe = useRef<HTMLDivElement>(null);
+  const href = path + "?" + new URLSearchParams({ ...Object.fromEntries(params), task: t.id });
   const inMyDay = !!myDayState(t, day);
   const projectName = s.data.projects.find((p) => p.id === t.project_id)?.name;
   const moduleName = s.data.modules.find((module) => module.id === t.module_id)?.name;
@@ -48,20 +51,22 @@ export function TaskRow({
       setBusy(false);
     }
   };
-  return (
-    <div className={carried ? "task-carried" : undefined}>
-      <div className="task-row">
-        <div className="task-name">
-          <span className={`task-circle ${t.status === "Completed" ? "done" : ""}`} aria-hidden="true">
-            {t.status === "Completed" && <Check size={12} />}
-          </span>
-          <div className="task-name-content">
-            <Link href={`/tasks/${t.id}?from=${encodeURIComponent(path + (params.size ? "?" + params.toString() : ""))}`}>
-              <strong>{t.title}</strong>
-            </Link>
-            {carried && <span className="sr-only">Carried over from an earlier day</span>}
-            <small className="task-meta">
-              <span>{projectName} · {moduleName || "No module"}</span>
+  function askToDelete() {
+    if (swipe.current) swipe.current.scrollLeft = 0;
+    setError("");
+    setDialog(true);
+  }
+  function toggleDay() {
+    if (swipe.current) swipe.current.scrollLeft = 0;
+    if (series) {
+      if (canSkip) void run({action:"workflow",id:t.id,from:t.status,step:"skip"});
+      return;
+    }
+    void run({ action: "day", id: t.id, day, included: !inMyDay });
+  }
+  const series = s.data.series?.find(r => r.id === t.series_id);
+  const canSkip = !!series && !["Dropped","Completed"].includes(t.status);
+  const priorityControl = (
               <select
                 className={`task-chip task-priority-${t.priority.toLowerCase()}`}
                 aria-label={`Priority for ${t.title}`}
@@ -71,6 +76,39 @@ export function TaskRow({
               >
                 {priorities.map((priority) => <option key={priority}>{priority}</option>)}
               </select>
+  );
+  const due = t.target_date && new Date(t.target_date + "T00:00:00").toLocaleDateString(undefined, {
+    month: "short", day: "numeric", ...(t.target_date.slice(0,4) !== localDay().slice(0,4) ? {year:"numeric"} : {}),
+  });
+  const context = [
+    !path.startsWith("/projects/") && projectName,
+    moduleName,
+    t.priority === "High" && "High priority",
+    t.occurrence_outcome || t.status,
+    due,
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className={carried ? "task-carried" : undefined}>
+      <div className="task-swipe" ref={swipe}>
+      <div className="task-row">
+        {showDates && (
+          <Link scroll={false} href={href} className="mobile-task-link">
+            <strong>{series && <Repeat2 size={16} aria-label="Recurring task"/>}{t.title}</strong>
+            {carried && <span className="sr-only">Carried over from an earlier day</span>}
+            <span>{context}{overdue && <b> · Overdue</b>}</span>
+          </Link>
+        )}
+        <div className="task-name">
+          <div className="task-name-content">
+            <Link scroll={false} href={href}>
+              <strong>{series && <Repeat2 size={16} aria-label="Recurring task"/>}{t.title}</strong>
+            </Link>
+            {carried && <span className="sr-only">Carried over from an earlier day</span>}
+            <small className="task-meta">
+              {showDates ? <span className="row-stage">{t.occurrence_outcome || t.status}</span> : priorityControl}
+              {(!path.startsWith("/projects/") || moduleName) && (
+                <span>{[!path.startsWith("/projects/") && projectName, moduleName].filter(Boolean).join(" · ")}</span>
+              )}
               {t.description.trim() && (
                 <button type="button" className="task-chip" aria-expanded={descriptionOpen}
                   aria-controls={descriptionId} onClick={() => setDescriptionOpen(!descriptionOpen)}>
@@ -85,23 +123,9 @@ export function TaskRow({
             )}
           </div>
         </div>
-        <select
-          className={`badge task-list-status status-${t.status.toLowerCase().replaceAll(" ", "-")}`}
-          aria-label={`Status for ${t.title}`}
-          value={t.status}
-          disabled={busy}
-          onChange={(event) => {
-            const status = event.target.value as Task["status"];
-            if (status === "Dependent") {
-              setReason(t.dependency_reason || "");
-              setError("");
-              setDialog("dependency");
-            } else void run({ action: "status", id: t.id, status });
-          }}
-        >
-          {statuses.map((status) => <option key={status} value={status}>{status}</option>)}
-        </select>
+        {showDates && priorityControl}
         <span className="assignee">
+          <UserRound size={14} aria-hidden="true" />
           {s.data.members.find((m) => m.id === t.member_id)?.name ||
             s.data.teams.find((m) => m.id === t.team_id)?.name || (
               <span className="muted">Unassigned</span>
@@ -109,9 +133,9 @@ export function TaskRow({
         </span>
         {showDates && (
           <div className="task-dates">
-            <div>Created: <time dateTime={t.created_at}>{localDay(new Date(t.created_at))}</time></div>
+
             <div className={overdue ? "task-date-overdue" : undefined}>
-              {t.target_date ? <>Target: <time dateTime={t.target_date}>{t.target_date}</time></> : (
+              {t.target_date ? <time dateTime={t.target_date} title={t.target_date}><CalendarDays size={16}/>{t.target_date === localDay() ? "Today" : due}</time> : (
                 <label className="task-chip task-date-action">
                   <CalendarDays size={12} aria-hidden="true" />
                   Set target
@@ -142,8 +166,9 @@ export function TaskRow({
             </div>
           </div>
         )}
+        <WorkspaceWorkflow task={t} compact busy={busy} setBusy={setBusy} />
         <div className="task-row-actions">
-        <Button
+        {series ? (canSkip && <Button variant="ghost" size="icon" aria-label="Skip occurrence" title="Skip occurrence" disabled={busy} onClick={toggleDay}><SkipForward size={18}/></Button>) : <Button
           aria-label={
             inMyDay ? "Remove from My Day" : "Add to My Day"
           }
@@ -153,23 +178,42 @@ export function TaskRow({
           className={
             inMyDay ? "text-amber-600 bg-amber-50" : ""
           }
-          onClick={() =>
-            run({
-              action: "day",
-              id: t.id,
-              day,
-              included: !inMyDay,
-            })
-          }
+          onClick={toggleDay}
         >
-          <Sun size={17} />
-        </Button>
-        <Button size="icon" variant="ghost" className="task-delete-button"
-          aria-label={`Delete ${t.title}`} title="Delete task" disabled={busy}
-          onClick={() => { setError(""); setDialog("delete"); }}>
-          <Trash2 size={16} aria-hidden="true" />
-        </Button>
+          <Sun size={18} />
+        </Button>}
+        <button className="row-more" aria-label={`More actions for ${t.title}`} popoverTarget={actionsId}
+          onClick={event => {
+            const rect = event.currentTarget.getBoundingClientRect();
+            const popup = document.getElementById(actionsId);
+            if (!popup) return;
+            popup.style.right = Math.max(8, innerWidth - rect.right) + "px";
+            popup.style.top = (rect.bottom + 240 > innerHeight ? Math.max(8, rect.top - 168) : rect.bottom + 4) + "px";
+          }}>
+          <Ellipsis size={20} />
+        </button>
+        <div id={actionsId} popover="auto" className="row-popup">
+          <Link scroll={false} href={href}
+            onClick={event => event.currentTarget.parentElement?.hidePopover()}>Open task</Link>
+          {showDates && (!series || canSkip) && <button className="mobile-day-action" disabled={busy || !day} onClick={event => {
+            event.currentTarget.parentElement?.hidePopover();
+            toggleDay();
+          }}>{series ? <SkipForward size={16}/> : <Sun size={16}/>}{series ? "Skip occurrence" : inMyDay ? "Remove from My Day" : "Add to My Day"}</button>}
+          <button className="delete-task" disabled={busy} onClick={event => {
+            event.currentTarget.parentElement?.hidePopover();
+            askToDelete();
+          }}><Trash2 size={16}/>Delete task</button>
         </div>
+        </div>
+      </div>
+      {showDates && <div className="swipe-actions">
+        {(!series || canSkip) && <button type="button" aria-label={series ? "Skip occurrence" : inMyDay ? "Remove from My Day" : "Add to My Day"} tabIndex={-1} disabled={busy || !day} onClick={toggleDay}>
+          {series ? <SkipForward size={20}/> : <Sun size={20}/>}{series ? "Skip" : inMyDay ? "Remove from My Day" : "Add to My Day"}
+        </button>}
+        <button type="button" tabIndex={-1} disabled={busy} onClick={askToDelete}>
+          <Trash2 size={20}/>Delete
+        </button>
+      </div>}
       </div>
       {t.description.trim() && (
         <div id={descriptionId} className="task-description-preview" hidden={!descriptionOpen}
@@ -182,32 +226,26 @@ export function TaskRow({
           {error}
         </p>
       )}
-      <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open && !busy) setDialog(null); }}>
+      <Dialog open={dialog} onOpenChange={(open) => { if (!open && !busy) setDialog(false); }}>
         <DialogContent>
           <DialogTitle className="text-xl font-semibold">
-            {dialog === "delete" ? "Delete task?" : "Set task as dependent"}
+            {series ? "Delete this occurrence?" : "Delete task?"}
           </DialogTitle>
           <DialogDescription className="my-4 text-sm text-stone-500">
-            {dialog === "delete" ? `Permanently delete “${t.title}” and its updates, attachments, and My Day entries? This cannot be undone.` :
-              "Explain who or which task you are waiting on and why."}
+            {`Permanently delete “${t.title}” and its updates, attachments, and My Day entries? This cannot be undone.`}
+            {series && " Other occurrences will stay on the schedule."}
           </DialogDescription>
           <form className="form-stack" onSubmit={async (event) => {
             event.preventDefault();
             if (busy || !dialog) return;
-            const saved = await run(dialog === "delete" ? { action: "delete_task", id: t.id } :
-              { action: "status", id: t.id, status: "Dependent", dependency_reason: reason });
-            if (saved) setDialog(null);
+            const saved = await run({ action: "delete_task", id: t.id });
+            if (saved) setDialog(false);
           }}>
-            {dialog === "dependency" && <label>
-              Dependency reason
-              <textarea value={reason} onChange={(event) => setReason(event.target.value)} maxLength={2000} required disabled={busy} />
-            </label>}
             {error && <p role="alert" className="error">{error}</p>}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(null)}>Cancel</Button>
-              <Button disabled={busy || (dialog === "dependency" && !reason.trim())}
-                className={dialog === "delete" ? "bg-red-700 hover:bg-red-800" : undefined}>
-                {busy ? "Saving…" : dialog === "delete" ? "Delete task" : "Update status"}
+              <Button type="button" variant="outline" disabled={busy} onClick={() => setDialog(false)}>Cancel</Button>
+              <Button disabled={busy} className="bg-red-700 hover:bg-red-800">
+                {busy ? "Deleting…" : "Delete task"}
               </Button>
             </div>
           </form>

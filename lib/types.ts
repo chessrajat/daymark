@@ -1,3 +1,4 @@
+import type { Series } from "./recurrence";
 export const statuses = [
   "To do",
   "In progress",
@@ -37,6 +38,10 @@ export type Task = {
   assigned_at: string | null;
   created_at: string;
   updated_at: string;
+  series_id?: string | null;
+  occurrence_day?: string | null;
+  occurrence_outcome?: "Missed" | "Skipped" | null;
+  depends_on?: string[];
   my_days: string[];
   my_day_removals?: string[];
   my_day_positions?: Record<string, number>;
@@ -52,6 +57,7 @@ export type Event = {
   attachments: { id: string; name: string; size: number }[];
 };
 export type Data = {
+  series?: Series[];
   projects: Project[];
   modules: Module[];
   teams: Team[];

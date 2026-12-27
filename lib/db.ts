@@ -34,6 +34,26 @@ const schema = `
           CHECK (entry_kind IN ('planned', 'removed', 'order'));
         CREATE INDEX IF NOT EXISTS my_days_day_idx ON my_days(day);
         CREATE TABLE IF NOT EXISTS attachments (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, name text NOT NULL, content bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT now());
+        CREATE TABLE IF NOT EXISTS task_series (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          project_id uuid NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          module_id uuid REFERENCES modules(id) ON DELETE SET NULL,
+          member_id uuid REFERENCES members(id) ON DELETE SET NULL,
+          team_id uuid REFERENCES teams(id) ON DELETE SET NULL,
+          title text NOT NULL, description text NOT NULL, priority text NOT NULL,
+          rule jsonb NOT NULL, zone text NOT NULL, anchor date NOT NULL, next_day date NOT NULL,
+          paused boolean NOT NULL DEFAULT false, stopped boolean NOT NULL DEFAULT false
+        );
+        ALTER TABLE tasks ADD COLUMN IF NOT EXISTS series_id uuid REFERENCES task_series(id);
+        ALTER TABLE tasks ADD COLUMN IF NOT EXISTS occurrence_day date;
+        ALTER TABLE tasks ADD COLUMN IF NOT EXISTS occurrence_outcome text CHECK (occurrence_outcome IN ('Missed','Skipped'));
+        CREATE UNIQUE INDEX IF NOT EXISTS task_occurrence_idx ON tasks(series_id, occurrence_day);
+        CREATE TABLE IF NOT EXISTS task_dependencies (
+          task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          prerequisite_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          PRIMARY KEY(task_id, prerequisite_id), CHECK(task_id <> prerequisite_id)
+        );
+        CREATE INDEX IF NOT EXISTS task_dependencies_reverse ON task_dependencies(prerequisite_id);
         CREATE TABLE IF NOT EXISTS events (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), task_id uuid NOT NULL REFERENCES tasks(id) ON DELETE CASCADE, kind text NOT NULL, message text NOT NULL, attachment_id uuid REFERENCES attachments(id), created_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS event_attachments (event_id uuid NOT NULL REFERENCES events(id) ON DELETE CASCADE, attachment_id uuid NOT NULL REFERENCES attachments(id) ON DELETE CASCADE, PRIMARY KEY(event_id, attachment_id));
         CREATE TABLE IF NOT EXISTS notes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), title text NOT NULL, body text NOT NULL DEFAULT '', is_question boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());

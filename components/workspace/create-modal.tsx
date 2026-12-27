@@ -1,4 +1,7 @@
 "use client";
+import { RepeatFields, schedule } from "../tasks/repeat";
+import type { RepeatRule } from "@/lib/recurrence";
+import { localDay } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -28,12 +31,14 @@ export function CreateModal({
   addToMyDay?: boolean;
 }) {
   const s = useWorkspace((s) => s);
+  const [repeat,setRepeat] = useState<RepeatRule | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [chosenProject, setChosenProject] = useState(projectId || "");
   const [chosenModule, setChosenModule] = useState(moduleId || "");
   useEffect(() => {
     setError("");
+    setRepeat(null);
     setChosenProject(projectId || s.data.projects[0]?.id || "");
     setChosenModule(moduleId || "");
   }, [kind, projectId, moduleId]);
@@ -47,7 +52,7 @@ export function CreateModal({
         action: kind,
         ...f,
         ...(kind === "module" ? { project_id: projectId } : {}),
-        ...(kind === "task" ? { ...(addToMyDay ? { day } : {}), module_id: chosenModule || null, member_id: f.member_id || null, target_date: f.target_date || null } : {}),
+        ...(kind === "task" ? { ...(addToMyDay ? { day } : {}), ...(repeat ? { repeat:schedule(repeat) } : {}), module_id: chosenModule || null, member_id: f.member_id || null, target_date: f.target_date || null } : {}),
         ...(kind === "member" ? { team_id: f.team_id || null } : {}),
       });
       close();
@@ -81,7 +86,7 @@ export function CreateModal({
         {kind === "plan" ? (
           <div className="plan-list">
             {s.data.tasks
-              .filter((t) => !closed(t) || t.my_days.includes(day))
+              .filter((t) => !t.series_id && (!closed(t) || t.my_days.includes(day)))
               .map((t) => (
                 <TaskRow key={t.id} task={t} day={day} />
               ))}
@@ -173,8 +178,9 @@ export function CreateModal({
                     </select>
                   </label>
                 </div>
+                <RepeatFields value={repeat} change={setRepeat} start={addToMyDay && day || localDay()} optional />
                 <label>
-                  Due date (optional)
+                  {repeat ? "First due date (optional)" : "Due date (optional)"}
                   <input type="date" name="target_date" max="9999-12-31" />
                 </label>
               </>
