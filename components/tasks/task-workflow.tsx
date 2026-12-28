@@ -94,7 +94,7 @@ export function TaskWorkflow({ task, compact, disabled, candidates, save }: {
         aria-live="polite">{task.occurrence_outcome || task.status}</span>
       {!compact && waiting && task.dependency_reason &&
         <p className="flow-reason">{task.dependency_reason}</p>}
-      <div className="flow-buttons" hidden={!compact && panel==="block"}>
+      <div className="flow-buttons" data-status={compact ? task.status : undefined} hidden={!compact && panel==="block"}>
         {compact && options.length > 1 ? (
           <button type="button" className="flow-primary" disabled={disabled} onClick={() => setPanel("choose")}>
             <span>{task.status === "Under verification" ? "Review work" : "Next step"}</span> <ChevronRight size={16}/>

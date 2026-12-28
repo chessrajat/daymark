@@ -3,7 +3,7 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import {
   ChevronRight, Download, Ellipsis, FileBarChart, Folder, House,
-  ListTodo, NotebookText, Plus, Settings, Sun, Users, X,
+  CalendarCheck, ListTodo, NotebookText, Plus, Settings, Sun, Users, X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -19,6 +19,7 @@ import { useInstall } from "./install-provider";
 const masterTabs = [
   { label: "Home", href: "/", Icon: House },
   { label: "My Day", href: "/my-day", Icon: Sun },
+  { label: "Habits", href: "/habits", Icon: CalendarCheck },
   { label: "Notes", href: "/notes", Icon: NotebookText },
 ];
 const moreLinks = [
@@ -65,7 +66,7 @@ function SheetGrip({ children, dismiss }: { children: React.ReactNode; dismiss: 
 export function MobileNavigation() {
   const path = usePathname() ?? "";
   const member = belongsTo(path, "/my-tasks");
-  const workspacePage = path === "/" || ["/my-day", "/projects", "/notes", "/teams", "/reports", "/settings", "/tasks"].some((route) => belongsTo(path, route));
+  const workspacePage = path === "/" || ["/my-day", "/habits", "/projects", "/notes", "/teams", "/reports", "/settings", "/tasks"].some((route) => belongsTo(path, route));
   const projects = useWorkspace((state) => state.data.projects);
   const loading = useWorkspace((state) => state.loading);
   const error = useWorkspace((state) => state.error);
@@ -109,7 +110,7 @@ export function MobileNavigation() {
               onClick={(event) => open("projects", event.currentTarget)}>
               <Folder size={22} aria-hidden="true" /><span>Projects</span>
             </button>
-            {tab(masterTabs[2])}
+            {masterTabs.slice(2).map(tab)}
           </>
         )}
         <button type="button" className="mobile-tab" aria-haspopup="dialog"

@@ -5,6 +5,7 @@ import { useWorkspace } from "@/lib/store";
 import { type Task } from "@/lib/types";
 import {
   FileText,
+  CalendarCheck,
   FileBarChart,
   LayoutGrid,
   Leaf,
@@ -43,6 +44,7 @@ export function WorkspaceSidebar({
           {[
             ["overview", "/", "Overview", LayoutGrid],
             ["my-day", "/my-day", "My Day", Sun],
+            ["habits", "/habits", "Habits", CalendarCheck],
             ["teams", "/teams", "People & teams", Users],
             ["notes", "/notes", "Notes", FileText],
             ["reports", "/reports", "Reports", FileBarChart],

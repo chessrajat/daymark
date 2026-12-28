@@ -1,6 +1,17 @@
 import { Pool } from "pg";
 import { createHash } from "node:crypto";
 const schema = `
+        CREATE TABLE IF NOT EXISTS habits (
+          id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+          name text NOT NULL, icon text NOT NULL,
+          unit text, goal double precision NOT NULL CHECK (goal > 0),
+          started date NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+        );
+        CREATE TABLE IF NOT EXISTS habit_entries (
+          habit_id uuid NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+          day date NOT NULL, amount double precision NOT NULL CHECK (amount >= 0),
+          PRIMARY KEY (habit_id, day)
+        );
         CREATE TABLE IF NOT EXISTS projects (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, description text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now());
         CREATE TABLE IF NOT EXISTS teams (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL);
         CREATE TABLE IF NOT EXISTS members (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), name text NOT NULL, team_id uuid REFERENCES teams(id));
