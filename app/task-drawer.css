@@ -236,8 +236,16 @@
 .flow-secondary:hover { background: var(--mint); }
 .flow-buttons button:disabled, .workflow-editor button:disabled { cursor: wait; opacity: .6; }
 .compact-flow { grid-area: auto; }
+.compact-flow [data-status="To do"] { --stage-color: #64748b; }
+.compact-flow [data-status="In progress"] { --stage-color: #b77910; }
+.compact-flow [data-status="Under verification"] { --stage-color: #6355b5; }
+.compact-flow [data-status="Blocked"] { --stage-color: #c44242; }
+.compact-flow [data-status="Dependent"] { --stage-color: #c45a21; }
+.compact-flow [data-status="Completed"] { --stage-color: #158052; }
+.compact-flow [data-status="Dropped"] { --stage-color: #826779; }
 .compact-flow .flow-primary {
-  padding: 8px;
+  border-left: 4px solid var(--stage-color);
+  padding: 8px 8px 8px 4px;
   margin-top: 4px;
   background: #def3e9;
   color: #09573f;
