@@ -12,6 +12,7 @@ const sectionLabels: Record<string, string> = {
   overview: "Overview",
   "my-day": "My Day",
   notes: "Notes",
+  habits: "Habits",
   reports: "Reports",
   teams: "People & teams",
   settings: "Settings",
